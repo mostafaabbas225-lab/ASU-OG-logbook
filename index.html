@@ -244,8 +244,8 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
 const YEARS=[['1','Resident – 1st year'],['2','Resident – 2nd year'],['3','Resident – 3rd year'],['AL','Assistant lecturer']];
 const STAFF={5:[
  ['Professors emeritus','Prof. Dr.',['Hassanein Ali Marei Makhlouf','Essam Mohamed Khater','Maher Abdel-Razek Ahmed Emran','Ahmed Rashed Mohamed Rashed','Sherif Saleh El-Gheitany','Mohamed Ibrahim Mohamed Amer','Amr Nadim','Alaa El-Din Abdel-Aziz El-Feky','Salah Taha Ahmed Fayed','Magdy Hassan Ahmed Kolaib','Hatem Hussein Radwan El-Gamal','Ehab Abdel-Fattah','Fekreya Ahmed Mohamed Salama']],
- ['Professors','Prof. Dr.',['Karam Mohamed Bayoumi','Nashwa El-Saeed Hassan','Walid Mohamed El-Bassiouny','Mortada El-Sayed Ahmed','Mohamed Abdel-Latif Abdel-Halim','Amr Sayed Helmy','Mohamed Mahmoud Abdel-Aleem']],
- ['Assistant professors','A. Prof. Dr.',['Nermeen Ahmed Mostafa El-Ghareeb','Reda Mokhtar Kamal Ghanem','Mohamed Saeed Khallaf El-Sayed','Alaa Mohamed Atef Abdel-Malek','Rania Gamal Saqaan']],
+ ['Professors','Prof. Dr.',['Karam Mohamed Bayoumi','Nashwa El-Saeed Hassan','Walid Mohamed El-Bassiouny','Mortada El-Sayed Ahmed','Mohamed Abdel-Latif Abdel-Halim','Amr Sayed Helmy','Mohamed Mahmoud Abdel-Aleem','Noha Rabie','Radwa El-Rashidy','Noha Abdel-Sattar']],
+ ['Assistant professors','A. Prof. Dr.',['Nermeen Ahmed Mostafa El-Ghareeb','Reda Mokhtar Kamal Ghanem','Mohamed Saeed Khallaf El-Sayed','Alaa Mohamed Atef Abdel-Malek']],
  ['Lecturers','L. Dr.',['Mostafa Mohamed Abbas Mohamed','Mohamed Ibrahim Ahmed Ibrahim','Mahmoud Nabil Abdallah Mohamed Moussa','Nader Mohamed Ibrahim Mohamed','Mohamed Soliman Hussein','Gehad Sayed Abdel-Rahman','Mohamed Samir Nomany Ismail','Alaa Mostafa','Safaa El-Hosseiny']],
  ['Assistant lecturers','AL Dr.',['Esraa Hussein Fouad','Sara Abdel-Razek','Abdel-Rahman El-Abbasy','Amr Adel Shawky Mahmoud','Esraa Ali Abdel-Hamid Mohamed','Nermeen Mohamed','Aya El-Sayed']]]};
 const staffOf=u=>(STAFF[u]||[]).map(([g,t,ns])=>[g,ns.map(n=>t+' '+n)]);
