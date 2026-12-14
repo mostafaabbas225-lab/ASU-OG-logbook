@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Resident Logbook</title>
+<meta name="theme-color" content="#7a1f3d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Logbook">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f3f4,#141012);--card:light-dark(#fff,#1f191c);--ink:light-dark(#1c1418,#f2ecee);--mute:light-dark(#6d5f65,#a8999f);--line:light-dark(#e4dbdf,#3a2f34);--brand:#7a1f3d;--brand2:light-dark(#f7e8ee,#3a1a26);--ok:#1d8a5a;--warn:#c4581b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+header{background:var(--brand);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:19px;line-height:1.2}header p{margin:2px 0 0;font-size:13px;opacity:.85}
+main{padding:14px 14px calc(96px + env(safe-area-inset-bottom));max-width:720px;margin:auto}
+.view{display:none}.view.on{display:block}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{background:none;border:0;color:var(--mute);font:600 12px/1.2 inherit;padding:8px 2px 9px;min-height:56px;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--brand)}
+@media(prefers-color-scheme:dark){nav button.on{color:#f08bb0}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+h2{font-size:17px;margin:0 0 10px}
+label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:10px 0 4px}
+input,select,textarea{width:100%;font:16px inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px;appearance:none;-webkit-appearance:none}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:1px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--brand2);border-radius:12px;padding:4px;margin-bottom:12px}
+.seg button{border:0;background:none;font:600 15px inherit;color:var(--ink);padding:10px;border-radius:9px;min-height:44px}
+.seg button.on{background:var(--brand);color:#fff}
+.btn{display:block;width:100%;border:0;border-radius:12px;background:var(--brand);color:#fff;font:700 16px inherit;padding:14px;min-height:50px;margin-top:14px}
+.btn.alt{background:var(--brand2);color:var(--ink)}.btn.danger{background:#b3261e}
+.btn+.btn{margin-top:8px}
+.hide{display:none!important}
+.err{color:#b3261e;font-size:14px;margin-top:8px;min-height:1em}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--brand2);white-space:nowrap}
+.rec{display:block;width:100%;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:8px;color:var(--ink);font:inherit}
+.rec b{display:block;font-size:15px}.rec small{color:var(--mute);display:block;font-size:13px}
+.rec .r{float:right;font:700 12px inherit;background:var(--brand);color:#fff;border-radius:6px;padding:2px 7px;margin-inline-start:8px}
+.bar{height:9px;background:var(--line);border-radius:9px;overflow:hidden;margin:6px 0 4px}.bar i{display:block;height:100%;background:var(--brand)}
+.bar i.done{background:var(--ok)}
+.prog{padding:10px 0;border-bottom:1px solid var(--line)}.prog:last-child{border:0}
+.prog .t{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:15px}
+.prog .n{white-space:nowrap}.prog .p{font-size:12.5px;color:var(--mute)}
+.stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat div{background:var(--brand2);border-radius:10px;padding:10px;text-align:center}.stat b{display:block;font-size:22px}.stat span{font-size:12px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute)}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1d8a5a;color:#fff;padding:10px 18px;border-radius:99px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none;z-index:20;white-space:nowrap}
+#toast.on{opacity:1}
+#modal{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;justify-content:center;z-index:30;padding:16px}
+#modal .card{width:100%;max-width:480px;margin:0 0 env(safe-area-inset-bottom)}
+#print{display:none}
+@media print{body>*:not(#print){display:none!important}#print{display:block;color:#000;font:11pt Arial,sans-serif}#print table{border-collapse:collapse;width:100%;margin:6px 0 16px;font-size:9pt}#print td,#print th{border:1px solid #999;padding:3px 5px;text-align:left;vertical-align:top}#print th{background:#eee}#print h1{font-size:16pt;margin:0}#print h2{font-size:12pt;margin:14px 0 4px;page-break-after:avoid}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Resident Logbook</h1><p id="who">Ain Shams University Maternity Hospital</p></header>
+
+<main>
+<!-- ENTRY -->
+<section class="view on" id="v-add">
+  <div class="seg" id="kindSeg"><button data-k="case" class="on">Case / procedure</button><button data-k="att">Attendance</button></div>
+
+  <form id="fCase" class="card" autocomplete="off">
+    <h2 id="caseTitle">New case</h2>
+    <div class="row">
+      <div><label for="c_date">Date</label><input type="date" id="c_date" required></div>
+      <div><label for="c_yr">Training year</label><select id="c_yr"></select></div>
+    </div>
+    <div class="row">
+      <div><label for="c_file">File no.</label><input id="c_file" inputmode="numeric" placeholder="Hospital no."></div>
+      <div><label for="c_name">Patient name</label><input id="c_name" placeholder="Name"></div>
+    </div>
+    <label for="c_loc">Where</label><select id="c_loc"></select>
+    <label for="c_dx">Diagnosis / indication</label><select id="c_dx"></select>
+    <input id="c_dx_o" class="hide" placeholder="Type the diagnosis" style="margin-top:6px">
+    <label for="c_proc">Procedure / delivery</label><select id="c_proc"></select>
+    <input id="c_proc_o" class="hide" placeholder="Type the procedure" style="margin-top:6px">
+    <label for="c_role">Your role (degree)</label><select id="c_role"></select>
+    <label for="c_sup">Supervisor</label><select id="c_sup"></select>
+    <input id="c_sup_o" class="hide" placeholder="Supervisor name" style="margin-top:6px">
+    <label for="c_com">Comments (optional)</label><input id="c_com" placeholder="Complications, notes…">
+    <div class="err" id="c_err"></div>
+    <button class="btn" type="submit" id="c_save">Save case</button>
+    <button class="btn alt hide" type="button" id="c_cancel">Cancel edit</button>
+    <button class="btn danger hide" type="button" id="c_del">Delete this case</button>
+  </form>
+
+  <form id="fAtt" class="card hide" autocomplete="off">
+    <h2 id="attTitle">New attendance</h2>
+    <div class="row">
+      <div><label for="a_date">Date</label><input type="date" id="a_date" required></div>
+      <div><label for="a_yr">Training year</label><select id="a_yr"></select></div>
+    </div>
+    <label for="a_type">Activity</label><select id="a_type"></select>
+    <label for="a_title">Topic / clinic</label><input id="a_title" placeholder="e.g. PPH management">
+    <label for="a_tut">Tutor</label><select id="a_tut"></select>
+    <input id="a_tut_o" class="hide" placeholder="Tutor name" style="margin-top:6px">
+    <div class="err" id="a_err"></div>
+    <button class="btn" type="submit">Save attendance</button>
+    <button class="btn alt hide" type="button" id="a_cancel">Cancel edit</button>
+    <button class="btn danger hide" type="button" id="a_del">Delete this entry</button>
+  </form>
+  <p class="note" id="todayNote"></p>
+</section>
+
+<!-- RECORDS -->
+<section class="view" id="v-rec">
+  <div class="card">
+    <div class="row">
+      <div><label for="r_loc">Where / type</label><select id="r_loc"></select></div>
+      <div><label for="r_yr">Year</label><select id="r_yr"></select></div>
+    </div>
+    <label for="r_q">Search</label><input id="r_q" type="search" placeholder="Name, file no., diagnosis…">
+  </div>
+  <p class="note" id="r_count"></p>
+  <div id="r_list"></div>
+  <button class="btn alt hide" id="r_more">Show more</button>
+</section>
+
+<!-- PROGRESS -->
+<section class="view" id="v-prog">
+  <div class="card">
+    <label for="p_yr" style="margin-top:0">Minimum requirements for</label>
+    <select id="p_yr"><option value="1">First year</option><option value="2">Second year</option><option value="3">Third year</option></select>
+  </div>
+  <div class="card"><div class="stat" id="p_stat"></div></div>
+  <div class="card" id="p_list"></div>
+  <p class="note">Only the roles named in the requirement are credited (e.g. “Assisted or Supervised”). Entries are counted by the training year chosen when the case was saved.</p>
+</section>
+
+<!-- EXPORT -->
+<section class="view" id="v-exp">
+  <div class="card">
+    <h2>Extract report</h2>
+    <label for="x_range">Period</label>
+    <select id="x_range">
+      <option value="all">Everything</option><option value="m1">This month</option><option value="m2">Last 2 months (evaluation)</option><option value="yr">Current training year only</option><option value="custom">Choose dates…</option>
+    </select>
+    <div class="row hide" id="x_custom">
+      <div><label for="x_from">From</label><input type="date" id="x_from"></div>
+      <div><label for="x_to">To</label><input type="date" id="x_to"></div>
+    </div>
+    <p class="note" id="x_sum"></p>
+    <button class="btn" id="x_xlsx">Excel report (.xlsx)</button>
+    <button class="btn alt" id="x_print">Print / save as PDF</button>
+    <p class="note">The Excel file has one sheet per place (Outpatient, Emergency, Labour ward, Operative obstetric, Operative gynae…), a skills logbook sheet with signature columns, the four attendance tables and a progress sheet.</p>
+  </div>
+  <div class="card">
+    <h2>Backup</h2>
+    <p class="note" id="x_backup"></p>
+    <button class="btn" id="x_json">Save backup file</button>
+    <button class="btn alt" id="x_imp">Restore / merge a backup</button>
+    <input type="file" id="x_file" accept=".json,application/json" class="hide">
+    <p class="note">Your data stays only on this phone. Save a backup regularly (e.g. to WhatsApp “Message yourself”, Drive or email); it also moves your logbook to a new phone.</p>
+  </div>
+</section>
+
+<!-- PROFILE -->
+<section class="view" id="v-me">
+  <form class="card" id="fMe">
+    <h2>Resident data</h2>
+    <label for="m_name">Name</label><input id="m_name">
+    <div class="row">
+      <div><label for="m_yr">Current grade</label><select id="m_yr"></select></div>
+      <div><label for="m_unit">Unit</label><select id="m_unit"></select></div>
+    </div>
+    <label for="m_mentor">Mentor</label><input id="m_mentor">
+    <div class="row">
+      <div><label for="m_start">Began program on</label><input type="date" id="m_start"></div>
+      <div><label for="m_grad">Graduated</label><input id="m_grad" placeholder="e.g. 2023"></div>
+    </div>
+    <label for="m_sups">Supervisors & tutors (one per line, shown in drop-downs)</label>
+    <textarea id="m_sups" rows="5"></textarea>
+    <button class="btn" type="submit">Save</button>
+  </form>
+  <p class="note">Minimum requirements and units follow the Ain Shams Residency Training Program logbook.</p>
+</section>
+</main>
+
+<nav id="nav">
+  <button data-v="add" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>New</button>
+  <button data-v="rec"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Records</button>
+  <button data-v="prog"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progress</button>
+  <button data-v="exp"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Report</button>
+  <button data-v="me"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>Profile</button>
+</nav>
+<div id="toast"></div>
+<div id="modal" class="hide"><div class="card"><p id="m_msg" style="margin-top:0"></p><button class="btn danger" id="m_yes">Delete</button><button class="btn alt" id="m_no">Cancel</button></div></div>
+<div id="print"></div>
+
+<script>
+{
+/* ---------- reference data (from the program logbook) ---------- */
+const YEARS=[['1','Resident – 1st year'],['2','Resident – 2nd year'],['3','Resident – 3rd year'],['AL','Assistant lecturer']];
+const UNITS={1:'L Dr/ Rania Hassan & L Dr/ Marwa Abd El Mowla',2:'L Dr/ Ahmed Gamal',3:'L Dr/ Salma Nassar & L Dr/ Mohammed El Sewify',4:'L Dr/ Ahmed Gamal',5:'L Dr/ Mustafa Abbas',6:'L Dr/ Ahmed Selim'};
+const LOCS=[['OPD','Outpatient clinic','Outpatient clinic'],['ER','Emergency (casualty)','Emergency'],['LW','Labour ward','Labour ward'],['OR','Operating theatre (operative list)',''],['WARD','Inpatient ward','Inpatient ward'],['US','Ultrasound & CTG unit','Ultrasound & CTG'],['FP','Family planning clinic','Family planning'],['ONC','Gyn-onc & early cancer detection','Gyn-onc & ECD'],['URO','Urogynecology unit','Urogynecology']];
+const ROLES=[['O','Observer'],['AS','Assistant'],['A','Assisted (I performed, senior assisted)'],['S','Supervised'],['D','Dependable / surgeon'],['AJ','Assisting junior resident']];
+const PROCS=[
+['consult','Assessment / consultation only','Clin','OPD ER LW WARD FP ONC URO US'],
+['svd','Spontaneous vaginal delivery (SVD)','Obs','LW ER'],
+['forceps','Forceps delivery','Obs','LW OR'],
+['ventouse','Ventouse delivery','Obs','LW OR'],
+['breech','Breech vaginal delivery','Obs','LW'],
+['perineal','Perineal tear repair (3rd/4th degree)','Obs','LW OR'],
+['mrp','Manual removal of placenta','Obs','LW OR'],
+['pcs','Primary CS','Obs','OR'],
+['pcs2','Primary CS – 2nd stage','Obs','OR'],
+['pcspp','Primary CS – placenta praevia','Obs','OR'],
+['rcs','Repeat CS','Obs','OR'],
+['rcspp','Repeat CS – placenta praevia','Obs','OR'],
+['csh','CS hysterectomy','Obs','OR'],
+['cshpas','CS hysterectomy in PAS','Obs','OR'],
+['pascons','Conservative management of PAS','Obs','OR'],
+['ectopic','Ectopic – open salpingectomy','Obs','OR'],
+['rpoc','Evacuation of RPOC','Obs','OR ER'],
+['dc','D & C','Gyn','OR ONC'],
+['tah','Total abdominal hysterectomy (TAH)','Gyn','OR'],
+['myo','Abdominal myomectomy','Gyn','OR'],
+['cyst','Ovarian cystectomy (open)','Gyn','OR'],
+['vh','Vaginal hysterectomy','Gyn','OR URO'],
+['repair','Classical (pelvic floor) repair','Gyn','OR URO'],
+['uro','Urogynecological operation','Gyn','OR URO'],
+['dlap','Diagnostic laparoscopy','Gyn','OR'],
+['lsalp','Laparoscopic salpingectomy (ectopic)','Gyn','OR'],
+['lcyst','Laparoscopic cystectomy','Gyn','OR'],
+['olap','Other operative laparoscopy','Gyn','OR'],
+['hys','Diagnostic hysteroscopy','Gyn','OR ONC'],
+['colpo','Colposcopy','Gyn','ONC OPD'],
+['eua','Examination under anaesthesia','Gyn','OR ONC'],
+['oncsx','Gyn-oncology surgery','Gyn','OR ONC'],
+['pap','Pap smear','Gyn','OPD ONC FP'],
+['emb','Endometrial biopsy','Gyn','OPD ONC'],
+['tvs','Transvaginal ultrasound','Img','US OPD ER'],
+['biom','Fetal biometry & placental location','Img','US OPD ER LW'],
+['doppler','Doppler study','Img','US'],
+['ctg','CTG interpretation','Img','US LW ER OPD WARD'],
+['impi','Implant insertion','FP','FP OPD'],
+['impr','Implant removal','FP','FP OPD'],
+['iudi','IUD insertion','FP','FP OPD LW OR'],
+['iudr','IUD removal','FP','FP OPD'],
+['other','Other (type it)','Clin','*']];
+const P=Object.fromEntries(PROCS.map(p=>[p[0],p]));
+const DXA={
+ ANC:['Normal antenatal follow-up','Previous CS','Anaemia in pregnancy','Gestational / pre-existing diabetes','Hypertension / pre-eclampsia','Threatened miscarriage','Recurrent pregnancy loss','Fetal growth restriction','Multiple pregnancy','Rh isoimmunisation','Postnatal visit'],
+ GYN:['Abnormal uterine bleeding','Fibroid uterus','Ovarian cyst / adnexal mass','PCOS','Infertility','Endometriosis','Chronic pelvic pain','Pelvic inflammatory disease','Vaginal discharge / infection','Amenorrhoea','Postmenopausal bleeding','Pelvic organ prolapse','Urinary incontinence','Cervical screening','Contraception counselling'],
+ ER:['Ectopic pregnancy','Threatened miscarriage','Incomplete / inevitable miscarriage','Missed miscarriage','Molar pregnancy','Hyperemesis gravidarum','APH – placenta praevia','APH – abruptio placentae','Severe pre-eclampsia / eclampsia','Preterm labour','PROM / PPROM','Reduced fetal movements','Labour – admission','Postpartum haemorrhage','Puerperal sepsis','Acute pelvic pain / torsion','Ruptured ovarian cyst','PID / tubo-ovarian abscess','Acute heavy menstrual bleeding','Vulval haematoma / trauma'],
+ LW:['Normal labour','Induction of labour','Prolonged / obstructed labour','Abnormal CTG / fetal distress','Breech presentation','Occipito-posterior / malposition','Previous CS – trial of labour','Pre-eclampsia in labour','Twin delivery','Preterm labour','Shoulder dystocia','Cord prolapse','IUFD','Postpartum haemorrhage','Retained placenta','Perineal tear'],
+ CS:['Previous CS (≥2)','Previous CS – elective','Failure to progress','Abnormal CTG / fetal distress','Malpresentation','Placenta praevia','Placenta accreta spectrum','Abruptio placentae','Severe pre-eclampsia','Twins','Macrosomia','Failed induction','Maternal request'],
+ US:['Dating scan','Anomaly scan','Growth assessment / FGR','Placental localisation','Doppler – FGR / pre-eclampsia','Early pregnancy viability','Gynaecological pelvic scan','Follicular monitoring'],
+ FP:['Contraception – new user','Contraception – follow-up','Removal – desire for pregnancy','Removal – side effects','Postpartum family planning (PPFP)','Post-abortion family planning'],
+ ONC:['Cervical screening','Abnormal Pap smear','Postmenopausal bleeding','Endometrial hyperplasia','Suspicious adnexal mass','Cervical cancer','Endometrial cancer','Ovarian cancer','Vulval lesion'],
+ URO:['Pelvic organ prolapse','Stress urinary incontinence','Overactive bladder','Mixed incontinence','Genito-urinary fistula']};
+const uniq=a=>[...new Set(a)];
+const DX={OPD:uniq([...DXA.ANC,...DXA.GYN]),ER:DXA.ER,LW:DXA.LW,OR:uniq([...DXA.CS,...DXA.ER,...DXA.GYN,...DXA.ONC,...DXA.URO]),WARD:uniq([...DXA.ER,...DXA.LW,...DXA.GYN]),US:DXA.US,FP:DXA.FP,ONC:DXA.ONC,URO:DXA.URO};
+const ATT=[['SCI','Scientific meeting','Scientific meetings'],['ROUND','Clinical round','Clinical rounds'],['OPD','Outpatient clinic','Outpatient clinics'],['LECT','Lecture','Lectures & workshops'],['WS','Workshop','Lectures & workshops']];
+// [name, procedure ids, {year:[total, optional, [[roles, n],...]]}]
+const REQ=[
+['Spontaneous vaginal delivery',['svd'],{1:[100,0,[['A S',60],['D',40]]],2:[50,0,[['S',10],['D',30],['AJ',10]]],3:[30,0,[['D',10],['AJ',20]]]}],
+['Operative vaginal delivery',['forceps','ventouse'],{1:[5,0,[['O',5]]],2:[10,1,[['A',10]]],3:[15,1,[['A',15]]]}],
+['Primary cesarean section',['pcs','pcs2','pcspp'],{1:[30,0,[['A S',30]]],2:[50,0,[['A S',15],['D',35]]],3:[20,0,[['AJ',20]]]}],
+['Repeat cesarean section',['rcs','rcspp'],{1:[10,0,[['A',10]]],2:[80,0,[['A S',20],['D',60]]],3:[40,0,[['D',30],['AJ',10]]]}],
+['Total abdominal hysterectomy',['tah'],{1:[10,0,[['AS',10]]],2:[10,0,[['AS',5],['A',5]]],3:[10,0,[['A',10]]]}],
+['Abdominal myomectomy',['myo'],{1:[5,0,[['AS',5]]],2:[5,0,[['AS',3],['A',2]]],3:[5,0,[['A',5]]]}],
+['Ovarian cystectomy',['cyst'],{1:[5,0,[['AS',4],['A',1]]],2:[5,0,[['AS',2],['A',3]]],3:[10,0,[['A',10]]]}],
+['Diagnostic laparoscopy',['dlap'],{1:[5,0,[['AS',5]]],2:[10,0,[['AS',5],['A',5]]],3:[10,0,[['A',10]]]}],
+['Operative laparoscopy',['lsalp','lcyst','olap'],{1:[3,1,[['AS',3]]],2:[5,0,[['AS',5]]],3:[10,0,[['AS',10]]]}],
+['Classical repair',['repair'],{1:[2,0,[['AS',2]]],2:[5,0,[['AS',2],['A',3]]],3:[5,0,[['A',5]]]}],
+['Vaginal hysterectomy',['vh'],{2:[5,0,[['AS',5]]],3:[5,0,[['AS',3],['A',2]]]}],
+['Urogynecological operations',['uro'],{2:[10,0,[['AS',10]]],3:[10,0,[['AS',10]]]}],
+['Pap smear',['pap'],{1:[20,0,[]],2:[20,0,[]]}],
+['Endometrial biopsy',['emb'],{1:[10,0,[]]}],
+['Diagnostic hysteroscopy',['hys'],{3:[20,0,[['O',10],['A',10]]]}],
+['Colposcopy',['colpo'],{3:[10,0,[['O',5],['A',5]]]}],
+['Examination under anaesthesia',['eua'],{3:[5,0,[]]}],
+['Transvaginal ultrasound',['tvs'],{2:[30,0,[]],3:[40,0,[]]}],
+['CTG interpretation',['ctg'],{2:[40,0,[]],3:[40,0,[]]}],
+['Fetal biometry, placental location',['biom'],{3:[40,0,[]]}],
+['Doppler studies',['doppler'],{3:[40,0,[]]}],
+['Implant insertion',['impi'],{2:[10,0,[]]}],
+['Implant removal',['impr'],{2:[10,0,[]]}],
+['IUD insertion',['iudi'],{2:[10,0,[]],3:[20,0,[]]}],
+['IUD removal',['iudr'],{2:[10,0,[]]}]];
+const ROLEN=Object.fromEntries(ROLES);const LOCN=Object.fromEntries(LOCS.map(l=>[l[0],l[1]]));const ATTN=Object.fromEntries(ATT.map(a=>[a[0],a[1]]));const YRN=Object.fromEntries(YEARS);
+
+/* ---------- storage ---------- */
+const KEY='asuLogbook.v1';
+let D;
+try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!D||!Array.isArray(D.cases))D={cases:[],att:[],me:{yr:'1',unit:'5',mentor:UNITS[5],sups:''},lastBackup:0};
+if(!D.att)D.att=[];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('Could not save – storage full?',1)}};
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const fmt=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const opts=(arr,sel,blank)=>(blank?`<option value="">${esc(blank)}</option>`:'')+arr.map(([v,t])=>`<option value="${esc(v)}"${v===sel?' selected':''}>${esc(t)}</option>`).join('');
+let tt;function toast(m,bad){const t=$('#toast');t.textContent=m;t.style.background=bad?'#b3261e':'#1d8a5a';t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
+function ask(msg,yes){$('#m_msg').textContent=msg;$('#modal').classList.remove('hide');$('#m_yes').onclick=()=>{$('#modal').classList.add('hide');yes()};$('#m_no').onclick=()=>$('#modal').classList.add('hide')}
+const sups=()=>uniq([...(D.me.sups||'').split('\n').map(s=>s.trim()).filter(Boolean),...(D.me.mentor?[D.me.mentor]:[])]);
+function fillSup(sel,other,val){const list=sups();const has=val&&list.includes(val);$(sel).innerHTML=opts(list.map(s=>[s,s]),has?val:'','— choose —')+`<option value="__o"${val&&!has?' selected':''}>Other…</option>`;$(other).value=val&&!has?val:'';$(other).classList.toggle('hide',!(val&&!has))}
+const pickVal=(sel,other)=>$(sel).value==='__o'?$(other).value.trim():$(sel).value;
+function bindOther(sel,other){$(sel).addEventListener('change',()=>{const o=$(sel).value==='__o'||$(sel).value==='other';$(other).classList.toggle('hide',!o);if(o)$(other).focus()})}
+
+/* ---------- navigation ---------- */
+function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='rec')renderRec(true);if(v==='prog')renderProg();if(v==='exp')renderExp();if(v==='me')loadMe();scrollTo(0,0)}
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)});
+function header(){$('#who').textContent=(D.me.name?D.me.name+' · ':'')+(YRN[D.me.yr]||'')+(D.me.unit?' · Unit '+D.me.unit:'')}
+
+/* ---------- case form ---------- */
+let editId=null,editAtt=null,kind='case';
+$('#kindSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;kind=b.dataset.k;document.querySelectorAll('#kindSeg button').forEach(x=>x.classList.toggle('on',x===b));$('#fCase').classList.toggle('hide',kind!=='case');$('#fAtt').classList.toggle('hide',kind!=='att')});
+$('#c_yr').innerHTML=opts(YEARS);$('#a_yr').innerHTML=opts(YEARS);$('#m_yr').innerHTML=opts(YEARS);
+$('#c_loc').innerHTML=opts(LOCS.map(l=>[l[0],l[1]]),'','— choose place —');
+$('#c_role').innerHTML=opts(ROLES,'','— choose role —');
+$('#a_type').innerHTML=opts(ATT.map(a=>[a[0],a[1]]),'','— choose activity —');
+$('#m_unit').innerHTML=opts(Object.keys(UNITS).map(k=>[k,'Unit '+k]));
+function fillLoc(dx,proc){const L=$('#c_loc').value;const d=L?DX[L]:[];const hasDx=!dx||d.includes(dx);
+ $('#c_dx').innerHTML=opts(d.map(x=>[x,x]),hasDx?dx:'',L?'— choose diagnosis —':'— choose place first —')+(L?`<option value="__o"${dx&&!hasDx?' selected':''}>Other (type it)…</option>`:'');
+ $('#c_dx_o').value=dx&&!hasDx?dx:'';$('#c_dx_o').classList.toggle('hide',!(dx&&!hasDx));
+ const pl=L?PROCS.filter(p=>p[3]==='*'||p[3].split(' ').includes(L)):[];
+ const groups={Obs:'Obstetrics',Gyn:'Gynaecology',Img:'Ultrasound & CTG',FP:'Family planning',Clin:'General'};
+ let h=`<option value="">${L?'— choose procedure —':'— choose place first —'}</option>`;
+ for(const g of Object.keys(groups)){const it=pl.filter(p=>p[2]===g);if(it.length)h+=`<optgroup label="${groups[g]}">`+it.map(p=>`<option value="${p[0]}"${p[0]===proc?' selected':''}>${esc(p[1])}</option>`).join('')+'</optgroup>'}
+ $('#c_proc').innerHTML=h;if(proc&&!pl.some(p=>p[0]===proc))$('#c_proc').value='';$('#c_proc_o').classList.toggle('hide',$('#c_proc').value!=='other')}
+$('#c_loc').addEventListener('change',()=>fillLoc(pickVal('#c_dx','#c_dx_o'),$('#c_proc').value));
+bindOther('#c_dx','#c_dx_o');bindOther('#c_proc','#c_proc_o');bindOther('#c_sup','#c_sup_o');bindOther('#a_tut','#a_tut_o');
+
+function resetCase(keep){const k=keep||{};editId=null;$('#caseTitle').textContent='New case';$('#c_save').textContent='Save case';['#c_cancel','#c_del'].forEach(s=>$(s).classList.add('hide'));
+ $('#c_date').value=k.date||today();$('#c_yr').value=k.yr||D.me.yr||'1';$('#c_file').value='';$('#c_name').value='';$('#c_com').value='';$('#c_role').value='';$('#c_loc').value=k.loc||'';$('#c_proc_o').value='';fillLoc('', '');fillSup('#c_sup','#c_sup_o',k.sup||'');$('#c_err').textContent='';todayNote()}
+function editCase(id){const c=D.cases.find(x=>x.id===id);if(!c)return;go('add');$('#kindSeg button[data-k=case]').click();editId=id;$('#caseTitle').textContent='Edit case';$('#c_save').textContent='Update case';['#c_cancel','#c_del'].forEach(s=>$(s).classList.remove('hide'));
+ $('#c_date').value=c.date;$('#c_yr').value=c.yr;$('#c_file').value=c.file||'';$('#c_name').value=c.name||'';$('#c_loc').value=c.loc;fillLoc(c.dx,c.proc);if(c.proc==='other'){$('#c_proc_o').value=c.procO||'';$('#c_proc_o').classList.remove('hide')}$('#c_role').value=c.role;fillSup('#c_sup','#c_sup_o',c.sup);$('#c_com').value=c.com||''}
+$('#fCase').addEventListener('submit',e=>{e.preventDefault();
+ const c={date:$('#c_date').value,yr:$('#c_yr').value,file:$('#c_file').value.trim(),name:$('#c_name').value.trim(),loc:$('#c_loc').value,dx:pickVal('#c_dx','#c_dx_o'),proc:$('#c_proc').value,procO:$('#c_proc').value==='other'?$('#c_proc_o').value.trim():'',role:$('#c_role').value,sup:pickVal('#c_sup','#c_sup_o'),com:$('#c_com').value.trim()};
+ const miss=[!c.date&&'date',!c.loc&&'place',!c.dx&&'diagnosis',!c.proc&&'procedure',c.proc==='other'&&!c.procO&&'procedure name',!c.role&&'role'].filter(Boolean);
+ if(miss.length){$('#c_err').textContent='Please fill: '+miss.join(', ');return}
+ if(editId){Object.assign(D.cases.find(x=>x.id===editId),c,{upd:Date.now()});save();toast('Case updated');resetCase();go('rec');return}
+ c.id=uid();c.ts=Date.now();D.cases.push(c);save();toast('Saved ✓');resetCase({date:c.date,yr:c.yr,loc:c.loc,sup:c.sup});$('#c_file').focus()});
+$('#c_cancel').onclick=()=>{resetCase();go('rec')};
+$('#c_del').onclick=()=>ask('Delete this case permanently?',()=>{D.cases=D.cases.filter(x=>x.id!==editId);save();toast('Deleted');resetCase();go('rec')});
+
+/* ---------- attendance form ---------- */
+function resetAtt(keep){editAtt=null;$('#attTitle').textContent='New attendance';['#a_cancel','#a_del'].forEach(s=>$(s).classList.add('hide'));$('#a_date').value=(keep&&keep.date)||today();$('#a_yr').value=D.me.yr||'1';$('#a_type').value=(keep&&keep.type)||'';$('#a_title').value='';fillSup('#a_tut','#a_tut_o','');$('#a_err').textContent=''}
+function editA(id){const a=D.att.find(x=>x.id===id);if(!a)return;go('add');$('#kindSeg button[data-k=att]').click();editAtt=id;$('#attTitle').textContent='Edit attendance';['#a_cancel','#a_del'].forEach(s=>$(s).classList.remove('hide'));$('#a_date').value=a.date;$('#a_yr').value=a.yr;$('#a_type').value=a.type;$('#a_title').value=a.title||'';fillSup('#a_tut','#a_tut_o',a.tut)}
+$('#fAtt').addEventListener('submit',e=>{e.preventDefault();const a={date:$('#a_date').value,yr:$('#a_yr').value,type:$('#a_type').value,title:$('#a_title').value.trim(),tut:pickVal('#a_tut','#a_tut_o')};
+ if(!a.date||!a.type){$('#a_err').textContent='Please choose the date and activity';return}
+ if(editAtt){Object.assign(D.att.find(x=>x.id===editAtt),a);save();toast('Updated');resetAtt();go('rec');return}
+ a.id=uid();a.ts=Date.now();D.att.push(a);save();toast('Saved ✓');resetAtt({date:a.date,type:a.type});todayNote()});
+$('#a_cancel').onclick=()=>{resetAtt();go('rec')};
+$('#a_del').onclick=()=>ask('Delete this attendance entry?',()=>{D.att=D.att.filter(x=>x.id!==editAtt);save();toast('Deleted');resetAtt();go('rec')});
+function todayNote(){const t=today();const n=D.cases.filter(c=>c.date===t).length,a=D.att.filter(c=>c.date===t).length;$('#todayNote').textContent=`Today: ${n} case${n===1?'':'s'}, ${a} attendance · Total: ${D.cases.length} cases`}
+
+/* ---------- records ---------- */
+const procName=c=>c.proc==='other'?(c.procO||'Other'):(P[c.proc]?P[c.proc][1]:c.proc);
+$('#r_loc').innerHTML=opts([['','All cases & attendance'],...LOCS.map(l=>[l[0],l[1]]),['ATT','Attendance only']]);
+$('#r_yr').innerHTML=opts([['','All years'],...YEARS]);
+let shown=60;
+function renderRec(reset){if(reset)shown=60;const L=$('#r_loc').value,Y=$('#r_yr').value,q=$('#r_q').value.trim().toLowerCase();
+ let items=[];
+ if(L!=='ATT')items=D.cases.filter(c=>(!L||c.loc===L)&&(!Y||c.yr===Y)).map(c=>({k:'c',d:c.date,ts:c.ts,c,txt:[c.name,c.file,c.dx,procName(c),c.sup,c.com].join(' ').toLowerCase()}));
+ if(!L||L==='ATT')items=items.concat(D.att.filter(a=>!Y||a.yr===Y).map(a=>({k:'a',d:a.date,ts:a.ts,c:a,txt:[a.title,a.tut,ATTN[a.type]].join(' ').toLowerCase()})));
+ if(q)items=items.filter(i=>i.txt.includes(q));
+ items.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:(b.ts||0)-(a.ts||0));
+ $('#r_count').textContent=items.length+' entr'+(items.length===1?'y':'ies')+' · tap one to edit';
+ $('#r_list').innerHTML=items.slice(0,shown).map(i=>i.k==='c'
+  ?`<button class="rec" data-c="${esc(i.c.id)}"><span class="r">${esc(i.c.role)}</span><b>${esc(procName(i.c))}</b><small>${esc(i.c.dx)}</small><small>${fmt(i.c.date)} · ${esc(LOCN[i.c.loc]||'')}${i.c.file?' · #'+esc(i.c.file):''}${i.c.name?' · '+esc(i.c.name):''}</small></button>`
+  :`<button class="rec" data-a="${esc(i.c.id)}"><span class="r">ATT</span><b>${esc(ATTN[i.c.type]||'')}${i.c.title?': '+esc(i.c.title):''}</b><small>${fmt(i.c.date)}${i.c.tut?' · '+esc(i.c.tut):''}</small></button>`).join('')||'<p class="note">No entries yet.</p>';
+ $('#r_more').classList.toggle('hide',items.length<=shown)}
+['#r_loc','#r_yr'].forEach(s=>$(s).addEventListener('change',()=>renderRec(true)));$('#r_q').addEventListener('input',()=>renderRec(true));
+$('#r_more').onclick=()=>{shown+=60;renderRec()};
+$('#r_list').addEventListener('click',e=>{const b=e.target.closest('.rec');if(!b)return;b.dataset.c?editCase(b.dataset.c):editA(b.dataset.a)});
+
+/* ---------- progress ---------- */
+function progress(yr,cases,att){const out=[];
+ for(const [name,ids,years] of REQ){const r=years[yr];if(!r)continue;const [total,opt,parts]=r;const set=cases.filter(c=>c.yr===yr&&ids.includes(c.proc));
+  let done,partTxt=[];
+  if(parts.length){done=0;for(const [roles,n] of parts){const rl=roles.split(' ');const k=set.filter(c=>rl.includes(c.role)).length;done+=Math.min(k,n);partTxt.push(`${rl.map(x=>ROLEN[x].split(' (')[0]).join(' or ')}: ${k}/${n}`)}}
+  else done=set.length;
+  out.push({name,total,opt,done:Math.min(done,total),raw:set.length,parts:partTxt.join(' · ')})}
+ const opd=new Set([...att.filter(a=>a.yr===yr&&a.type==='OPD').map(a=>a.date),...cases.filter(c=>c.yr===yr&&c.loc==='OPD').map(c=>c.date)]).size;
+ out.push({name:'Outpatient clinic attendance (days)',total:40,opt:0,done:Math.min(opd,40),raw:opd,parts:'Days with an OPD attendance entry or an OPD case'});
+ return out}
+function renderProg(){if(!$('#p_yr').dataset.set){$('#p_yr').value=['1','2','3'].includes(D.me.yr)?D.me.yr:'3';$('#p_yr').dataset.set=1}
+ const yr=$('#p_yr').value;const pr=progress(yr,D.cases,D.att);const req=pr.filter(p=>!p.opt);const met=req.filter(p=>p.done>=p.total).length;
+ const pct=req.length?Math.round(100*req.reduce((a,p)=>a+p.done,0)/req.reduce((a,p)=>a+p.total,0)):0;
+ $('#p_stat').innerHTML=`<div><b>${pct}%</b><span>overall</span></div><div><b>${met}/${req.length}</b><span>targets met</span></div><div><b>${D.cases.filter(c=>c.yr===yr).length}</b><span>cases this year</span></div>`;
+ $('#p_list').innerHTML=pr.map(p=>`<div class="prog"><div class="t"><span>${esc(p.name)}${p.opt?' <span class="chip">optional</span>':''}</span><span class="n">${p.done} / ${p.total}</span></div><div class="bar"><i class="${p.done>=p.total?'done':''}" style="width:${Math.round(100*p.done/p.total)}%"></i></div>${p.parts?`<div class="p">${esc(p.parts)}</div>`:''}</div>`).join('')}
+$('#p_yr').addEventListener('change',renderProg);
+
+/* ---------- export ---------- */
+$('#x_range').addEventListener('change',()=>{$('#x_custom').classList.toggle('hide',$('#x_range').value!=='custom');renderExp()});
+['#x_from','#x_to'].forEach(s=>$(s).addEventListener('change',renderExp));
+function range(){const v=$('#x_range').value,n=new Date();
+ if(v==='m1')return{from:ymd(new Date(n.getFullYear(),n.getMonth(),1)),to:today(),label:'This month'};
+ if(v==='m2'){const f=new Date(n);f.setMonth(f.getMonth()-2);return{from:ymd(f),to:today(),label:'Last 2 months'}}
+ if(v==='custom')return{from:$('#x_from').value,to:$('#x_to').value,label:'Custom period'};
+ if(v==='yr')return{yr:D.me.yr,label:YRN[D.me.yr]};return{label:'All entries'}}
+function inRange(x,r){if(r.yr)return x.yr===r.yr;return(!r.from||x.date>=r.from)&&(!r.to||x.date<=r.to)}
+function sel(){const r=range();return{r,cases:D.cases.filter(c=>inRange(c,r)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0)),att:D.att.filter(a=>inRange(a,r)).sort((a,b)=>a.date<b.date?-1:1)}}
+function renderExp(){const s=sel();$('#x_sum').textContent=`${s.cases.length} cases and ${s.att.length} attendance entries in this period.`;
+ const d=D.lastBackup?Math.floor((Date.now()-D.lastBackup)/864e5):null;$('#x_backup').textContent=d===null?'No backup saved yet.':`Last backup: ${d===0?'today':d+' day'+(d===1?'':'s')+' ago'}.`;$('#x_backup').style.color=d===null||d>14?'var(--warn)':''}
+function sheetOf(c){if(c.loc==='OR')return P[c.proc]&&P[c.proc][2]==='Obs'?'Operative - Obstetrics':'Operative - Gynecology';const l=LOCS.find(x=>x[0]===c.loc);return l?l[2]:'Other'}
+const SHEETS=['Outpatient clinic','Emergency','Labour ward','Operative - Obstetrics','Operative - Gynecology','Inpatient ward','Ultrasound & CTG','Family planning','Gyn-onc & ECD','Urogynecology'];
+function fileBase(){return('Logbook '+(D.me.name||'resident')).replace(/[^\p{L}\p{N} _.-]/gu,'').trim()+' '+today()}
+
+/* minimal XLSX writer (no library, works offline) */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zip(files,type){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+ for(const f of files){const nm=enc.encode(f.name),crc=crc32(f.data),sz=f.data.length;
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);
+  parts.push(new Uint8Array(h.buffer),nm,f.data);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+  cen.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+sz}
+ const cs=cen.reduce((a,b)=>a+b.length,0);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+ return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type})}
+const xe=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+const col=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
+function sheet(head,rows,widths,pre){let r=0,x='';pre=pre||[];
+ const row=(cells,s)=>{r++;x+=`<row r="${r}">`+cells.map((v,i)=>{const ref=col(i)+r;if(v===''||v==null)return s>0&&s<3?`<c r="${ref}" s="${s}"/>`:'';if(typeof v==='number')return`<c r="${ref}" s="${s}"><v>${v}</v></c>`;return`<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`}).join('')+'</row>'};
+ pre.forEach(p=>row(p,3));if(pre.length)row([],0);const hr=r+1;row(head,1);rows.forEach(z=>row(z,2));
+ return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="${hr}" topLeftCell="A${hr+1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${x}</sheetData></worksheet>`}
+const STY=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="12"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF7A1F3D"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+function xlsx(sheets){const enc=new TextEncoder(),f=(n,s)=>({name:n,data:enc.encode(s)}),X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ return zip([f('[Content_Types].xml',X+`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`),
+ f('_rels/.rels',X+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
+ f('xl/workbook.xml',X+`<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s,i)=>`<sheet name="${xe(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`),
+ f('xl/_rels/workbook.xml.rels',X+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
+ f('xl/styles.xml',STY),...sheets.map((s,i)=>f(`xl/worksheets/sheet${i+1}.xml`,s.xml))],'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
+
+function buildWorkbook(){const s=sel(),me=D.me,sh=[];
+ const pre=t=>[[t],['Resident: '+(me.name||'')+'   |   '+(YRN[me.yr]||'')+'   |   Unit '+(me.unit||'')+'   |   Mentor: '+(me.mentor||'')],['Period: '+s.r.label+(s.r.from?' ('+fmt(s.r.from)+' – '+fmt(s.r.to)+')':'')+'   |   Extracted '+fmt(today())]];
+ sh.push({name:'Resident data',xml:sheet(['Item','Value'],[['Name',me.name||''],['Current grade',YRN[me.yr]||''],['Unit',me.unit?'Unit '+me.unit:''],['Mentor',me.mentor||''],['Graduated',me.grad||''],['Began program on',fmt(me.start)],['Report period',s.r.label],['From',fmt(s.r.from)],['To',fmt(s.r.to)],['Cases in report',s.cases.length],['Attendance entries in report',s.att.length],['Extracted on',fmt(today())]],[28,50],[['Ain Shams University Maternity Hospital – Residency Training Program Logbook']])});
+ const pr=[];for(const y of['1','2','3']){for(const p of progress(y,D.cases,D.att))pr.push([YRN[y],p.name+(p.opt?' (optional)':''),p.total,p.done,Math.max(p.total-p.done,0),p.raw,p.parts])}
+ sh.push({name:'Progress',xml:sheet(['Year','Requirement','Required','Credited','Remaining','All entries','Breakdown by role'],pr,[20,34,10,10,11,11,60],pre('Minimum requirements – progress (all entries to date)'))});
+ const H=['#','Date','Year','File no.','Patient name','Diagnosis / indication','Procedure','Role','Supervisor','Comments'],W=[5,11,8,11,22,30,30,22,22,30];
+ const r=c=>[c.date&&fmt(c.date),c.yr==='AL'?'AL':'R'+c.yr,c.file||'',c.name||'',c.dx||'',procName(c),ROLEN[c.role]||c.role,c.sup||'',c.com||''];
+ for(const n of SHEETS){const rows=s.cases.filter(c=>sheetOf(c)===n).map((c,i)=>[i+1,...r(c)]);sh.push({name:n,xml:sheet(H,rows,W,pre(n+' – '+rows.length+' entries'))})}
+ const sk=[];for(const p of PROCS){const list=s.cases.filter(c=>c.proc===p[0]);list.forEach((c,i)=>sk.push([p[0]==='other'?procName(c):p[1],i+1,fmt(c.date),c.file||'',c.dx||'',c.role,LOCN[c.loc]||'',c.com||'','','']))}
+ sh.push({name:'Skills logbook',xml:sheet(['Skill','#','Date','Hosp. no.','Diagnosis','Role','Place','Comments','Obs. sign.','Mentor sign.'],sk,[30,5,11,11,30,6,22,26,12,12],pre('Skills logbook (role key: O Observer, AS Assistant, A Assisted, S Supervised, D Dependable/Surgeon, AJ Assisting junior)'))});
+ for(const n of uniq(ATT.map(a=>a[2]))){const types=ATT.filter(a=>a[2]===n).map(a=>a[0]);const rows=s.att.filter(a=>types.includes(a.type)).map((a,i)=>[i+1,fmt(a.date),(types.length>1?ATTN[a.type]+': ':'')+(a.title||''),a.tut||'','','']);sh.push({name:n,xml:sheet(['Serial','Date',n.replace(/s$/,'').replace('Lectures & workshop','Lecture or workshop'),'Tutor','Tutor sign.','Mentor sign.'],rows,[7,11,40,24,12,12],pre(n+' attendance – '+rows.length))})}
+ sh.push({name:'All cases',xml:sheet(['#','Date','Year','File no.','Patient name','Place','Diagnosis / indication','Procedure','Role','Supervisor','Comments'],s.cases.map((c,i)=>[i+1,fmt(c.date),c.yr==='AL'?'AL':'R'+c.yr,c.file||'',c.name||'',LOCN[c.loc]||'',c.dx||'',procName(c),ROLEN[c.role]||c.role,c.sup||'',c.com||'']),[5,11,8,11,22,24,30,30,22,22,30],pre('All cases'))});
+ return xlsx(sh)}
+async function deliver(blob,name){const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ if(mobile&&navigator.canShare){try{const f=new File([blob],name,{type:blob.type});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return true}}catch(e){if(e.name==='AbortError')return false}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return true}
+$('#x_xlsx').onclick=async()=>{try{await deliver(buildWorkbook(),fileBase()+'.xlsx')}catch(e){toast('Export failed',1)}};
+$('#x_json').onclick=async()=>{const ok=await deliver(new Blob([JSON.stringify({app:'asu-logbook',v:1,saved:new Date().toISOString(),data:D})],{type:'application/json'}),fileBase()+' backup.json');if(ok){D.lastBackup=Date.now();save();renderExp()}};
+$('#x_imp').onclick=()=>$('#x_file').click();
+$('#x_file').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());const d=j.data||j;if(!Array.isArray(d.cases))throw 0;
+ const ids=new Set(D.cases.map(c=>c.id)),aid=new Set(D.att.map(a=>a.id));let n=0;d.cases.forEach(c=>{if(!ids.has(c.id)){D.cases.push(c);n++}});(d.att||[]).forEach(a=>{if(!aid.has(a.id)){D.att.push(a);n++}});
+ if(!D.me.name&&d.me)D.me=d.me;save();header();toast(n+' entries restored');renderExp()}catch(err){toast('Not a valid backup file',1)}});
+$('#x_print').onclick=()=>{const s=sel(),me=D.me;const t=(h,rows)=>`<table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;
+ let h=`<h1>Residency Training Program – Resident Logbook</h1><p>Ain Shams University Maternity Hospital<br><b>${esc(me.name||'')}</b> · ${esc(YRN[me.yr]||'')} · Unit ${esc(me.unit||'')} · Mentor: ${esc(me.mentor||'')}<br>Period: ${esc(s.r.label)}${s.r.from?' ('+fmt(s.r.from)+' – '+fmt(s.r.to)+')':''} · Extracted ${fmt(today())}</p>`;
+ const y=['1','2','3'].includes(me.yr)?me.yr:'3';h+=`<h2>Progress – ${esc(YRN[y])}</h2>`+t(['Requirement','Required','Credited','Breakdown'],progress(y,D.cases,D.att).map(p=>[p.name+(p.opt?' (optional)':''),p.total,p.done,p.parts]));
+ for(const n of SHEETS){const rows=s.cases.filter(c=>sheetOf(c)===n);if(rows.length)h+=`<h2>${esc(n)} (${rows.length})</h2>`+t(['#','Date','File','Patient','Diagnosis','Procedure','Role','Supervisor'],rows.map((c,i)=>[i+1,fmt(c.date),c.file||'',c.name||'',c.dx||'',procName(c),c.role,c.sup||'']))}
+ if(s.att.length)h+=`<h2>Attendance (${s.att.length})</h2>`+t(['#','Date','Activity','Topic','Tutor'],s.att.map((a,i)=>[i+1,fmt(a.date),ATTN[a.type]||'',a.title||'',a.tut||'']));
+ $('#print').innerHTML=h;try{window.print()}catch(e){toast('Printing not available here',1)}};
+
+/* ---------- profile ---------- */
+function loadMe(){const m=D.me;$('#m_name').value=m.name||'';$('#m_yr').value=m.yr||'1';$('#m_unit').value=m.unit||'5';$('#m_mentor').value=m.mentor||'';$('#m_start').value=m.start||'';$('#m_grad').value=m.grad||'';$('#m_sups').value=m.sups||''}
+$('#m_unit').addEventListener('change',()=>{$('#m_mentor').value=UNITS[$('#m_unit').value]||''});
+$('#fMe').addEventListener('submit',e=>{e.preventDefault();Object.assign(D.me,{name:$('#m_name').value.trim(),yr:$('#m_yr').value,unit:$('#m_unit').value,mentor:$('#m_mentor').value.trim(),start:$('#m_start').value,grad:$('#m_grad').value.trim(),sups:$('#m_sups').value});save();header();resetCase();resetAtt();$('#p_yr').dataset.set='';toast('Profile saved');go('add')});
+
+/* ---------- start ---------- */
+header();resetCase();resetAtt();
+if(!D.me.name){go('me');toast('Start by entering your data')}
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
