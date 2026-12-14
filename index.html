@@ -186,6 +186,11 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
     <button class="btn navy" id="x_print">Print / save as PDF</button>
     <p class="note">The Excel file has one sheet per place (Outpatient, Emergency, Labour ward, Operative obstetric, Operative gynae…), a skills logbook sheet with signature columns, the four attendance tables and a progress sheet.</p>
   </div>
+  <div class="card" id="syncCard">
+    <h2>Unit sync</h2>
+    <p class="note" id="s_stat"></p>
+    <button class="btn navy" id="s_now">Sync now</button>
+  </div>
   <div class="card">
     <h2>Backup</h2>
     <p class="note" id="x_backup"></p>
@@ -213,6 +218,10 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
     </div>
     <label for="m_sups">Supervisors & tutors (one per line, shown in drop-downs)</label>
     <textarea id="m_sups" rows="5"></textarea>
+    <h2 style="margin-top:18px">Unit sync (Google Sheet)</h2>
+    <p class="note" style="margin:0">Given by your unit manager. Patient names never leave this phone; only file numbers are sent.</p>
+    <label for="m_surl">Sync link</label><input id="m_surl" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec">
+    <label for="m_scode">Unit code</label><input id="m_scode" autocapitalize="off" autocomplete="off">
     <button class="btn" type="submit">Save</button>
   </form>
   <p class="note">Minimum requirements and units follow the Ain Shams Residency Training Program logbook.</p>
@@ -329,7 +338,8 @@ const KEY='asuLogbook.v1';
 let D;
 try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!D||!Array.isArray(D.cases))D={cases:[],att:[],me:{yr:'1',unit:'5',mentor:UNITS[5],sups:''},lastBackup:0};
-if(!D.att)D.att=[];
+if(!D.att)D.att=[];if(!D.devId)D.devId=uid0();if(!D.sync)D.sync={url:'',code:''};
+function uid0(){return Date.now().toString(36)+Math.random().toString(36).slice(2,9)}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('Could not save – storage full?',1)}};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
@@ -381,20 +391,20 @@ $('#fCase').addEventListener('submit',e=>{e.preventDefault();
  const c={date:$('#c_date').value,yr:$('#c_yr').value,file:$('#c_file').value.trim(),name:$('#c_name').value.trim(),loc:$('#c_loc').value,dx:pickVal('#c_dx','#c_dx_o'),proc:$('#c_proc').value,procO:$('#c_proc').value==='other'?$('#c_proc_o').value.trim():'',role:$('#c_role').value,sup:pickVal('#c_sup','#c_sup_o'),com:$('#c_com').value.trim()};
  const miss=[!c.date&&'date',!c.loc&&'place',!c.dx&&'diagnosis',!c.proc&&'procedure',c.proc==='other'&&!c.procO&&'procedure name',!c.role&&'role'].filter(Boolean);
  if(miss.length){$('#c_err').textContent='Please fill: '+miss.join(', ');return}
- if(editId){Object.assign(D.cases.find(x=>x.id===editId),c,{upd:Date.now()});save();toast('Case updated');resetCase();go('rec');return}
- c.id=uid();c.ts=Date.now();D.cases.push(c);save();toast('Saved ✓');resetCase({date:c.date,yr:c.yr,loc:c.loc,sup:c.sup});$('#c_file').focus()});
+ if(editId){Object.assign(D.cases.find(x=>x.id===editId),c,{upd:Date.now()});touch();toast('Case updated');resetCase();go('rec');return}
+ c.id=uid();c.ts=Date.now();D.cases.push(c);touch();toast('Saved ✓');resetCase({date:c.date,yr:c.yr,loc:c.loc,sup:c.sup});$('#c_file').focus()});
 $('#c_cancel').onclick=()=>{resetCase();go('rec')};
-$('#c_del').onclick=()=>ask('Delete this case permanently?',()=>{D.cases=D.cases.filter(x=>x.id!==editId);save();toast('Deleted');resetCase();go('rec')});
+$('#c_del').onclick=()=>ask('Delete this case permanently?',()=>{D.cases=D.cases.filter(x=>x.id!==editId);touch();toast('Deleted');resetCase();go('rec')});
 
 /* ---------- attendance form ---------- */
 function resetAtt(keep){editAtt=null;$('#attTitle').textContent='New attendance';['#a_cancel','#a_del'].forEach(s=>$(s).classList.add('hide'));$('#a_date').value=(keep&&keep.date)||today();$('#a_yr').value=D.me.yr||'1';$('#a_type').value=(keep&&keep.type)||'';$('#a_title').value='';fillSup('#a_tut','#a_tut_o','');$('#a_err').textContent=''}
 function editA(id){const a=D.att.find(x=>x.id===id);if(!a)return;go('add');$('#kindSeg button[data-k=att]').click();editAtt=id;$('#attTitle').textContent='Edit attendance';['#a_cancel','#a_del'].forEach(s=>$(s).classList.remove('hide'));$('#a_date').value=a.date;$('#a_yr').value=a.yr;$('#a_type').value=a.type;$('#a_title').value=a.title||'';fillSup('#a_tut','#a_tut_o',a.tut)}
 $('#fAtt').addEventListener('submit',e=>{e.preventDefault();const a={date:$('#a_date').value,yr:$('#a_yr').value,type:$('#a_type').value,title:$('#a_title').value.trim(),tut:pickVal('#a_tut','#a_tut_o')};
  if(!a.date||!a.type){$('#a_err').textContent='Please choose the date and activity';return}
- if(editAtt){Object.assign(D.att.find(x=>x.id===editAtt),a);save();toast('Updated');resetAtt();go('rec');return}
- a.id=uid();a.ts=Date.now();D.att.push(a);save();toast('Saved ✓');resetAtt({date:a.date,type:a.type});todayNote()});
+ if(editAtt){Object.assign(D.att.find(x=>x.id===editAtt),a);touch();toast('Updated');resetAtt();go('rec');return}
+ a.id=uid();a.ts=Date.now();D.att.push(a);touch();toast('Saved ✓');resetAtt({date:a.date,type:a.type});todayNote()});
 $('#a_cancel').onclick=()=>{resetAtt();go('rec')};
-$('#a_del').onclick=()=>ask('Delete this attendance entry?',()=>{D.att=D.att.filter(x=>x.id!==editAtt);save();toast('Deleted');resetAtt();go('rec')});
+$('#a_del').onclick=()=>ask('Delete this attendance entry?',()=>{D.att=D.att.filter(x=>x.id!==editAtt);touch();toast('Deleted');resetAtt();go('rec')});
 function todayNote(){const t=today();const n=D.cases.filter(c=>c.date===t).length,a=D.att.filter(c=>c.date===t).length;$('#todayNote').textContent=`Today: ${n} case${n===1?'':'s'}, ${a} attendance · Total: ${D.cases.length} cases`}
 
 /* ---------- records ---------- */
@@ -444,7 +454,7 @@ function range(){const v=$('#x_range').value,n=new Date();
  if(v==='yr')return{yr:D.me.yr,label:YRN[D.me.yr]};return{label:'All entries'}}
 function inRange(x,r){if(r.yr)return x.yr===r.yr;return(!r.from||x.date>=r.from)&&(!r.to||x.date<=r.to)}
 function sel(){const r=range();return{r,cases:D.cases.filter(c=>inRange(c,r)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0)),att:D.att.filter(a=>inRange(a,r)).sort((a,b)=>a.date<b.date?-1:1)}}
-function renderExp(){const s=sel();$('#x_sum').textContent=`${s.cases.length} cases and ${s.att.length} attendance entries in this period.`;
+function renderExp(){syncStat();const s=sel();$('#x_sum').textContent=`${s.cases.length} cases and ${s.att.length} attendance entries in this period.`;
  const d=D.lastBackup?Math.floor((Date.now()-D.lastBackup)/864e5):null;$('#x_backup').textContent=d===null?'No backup saved yet.':`Last backup: ${d===0?'today':d+' day'+(d===1?'':'s')+' ago'}.`;$('#x_backup').style.color=d===null||d>14?'var(--warn)':''}
 function sheetOf(c){if(c.loc==='OR')return P[c.proc]&&P[c.proc][2]==='Obs'?'Operative - Obstetrics':'Operative - Gynecology';const l=LOCS.find(x=>x[0]===c.loc);return l?l[2]:'Other'}
 const SHEETS=['Outpatient clinic','Emergency','Labour ward','Operative - Obstetrics','Operative - Gynecology','Inpatient ward','Ultrasound & CTG','Family planning','Gyn-onc & ECD','Urogynecology'];
@@ -495,8 +505,8 @@ $('#x_xlsx').onclick=async()=>{try{await deliver(buildWorkbook(),fileBase()+'.xl
 $('#x_json').onclick=async()=>{const ok=await deliver(new Blob([JSON.stringify({app:'asu-logbook',v:1,saved:new Date().toISOString(),data:D})],{type:'application/json'}),fileBase()+' backup.json');if(ok){D.lastBackup=Date.now();save();renderExp()}};
 $('#x_imp').onclick=()=>$('#x_file').click();
 $('#x_file').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());const d=j.data||j;if(!Array.isArray(d.cases))throw 0;
- const ids=new Set(D.cases.map(c=>c.id)),aid=new Set(D.att.map(a=>a.id));let n=0;d.cases.forEach(c=>{if(!ids.has(c.id)){D.cases.push(c);n++}});(d.att||[]).forEach(a=>{if(!aid.has(a.id)){D.att.push(a);n++}});
- if(!D.me.name&&d.me)D.me=d.me;save();header();toast(n+' entries restored');renderExp()}catch(err){toast('Not a valid backup file',1)}});
+ if(!D.cases.length&&!D.att.length&&j.data&&j.data.devId)D.devId=j.data.devId;const ids=new Set(D.cases.map(c=>c.id)),aid=new Set(D.att.map(a=>a.id));let n=0;d.cases.forEach(c=>{if(!ids.has(c.id)){D.cases.push(c);n++}});(d.att||[]).forEach(a=>{if(!aid.has(a.id)){D.att.push(a);n++}});
+ if(!D.me.name&&d.me)D.me=d.me;touch();header();toast(n+' entries restored');renderExp()}catch(err){toast('Not a valid backup file',1)}});
 $('#x_print').onclick=()=>{const s=sel(),me=D.me;const t=(h,rows)=>`<table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;
  let h=`<div class="ph"><img src="logo.png" alt=""><div><h1>Residency Training Program – Resident Logbook</h1>Ain Shams University Maternity Hospital · El Demerdash</div></div><p><b>${esc(me.name||'')}</b> · ${esc(YRN[me.yr]||'')} · Unit ${esc(me.unit||'')} · Mentor: ${esc(me.mentor||'')}<br>Period: ${esc(s.r.label)}${s.r.from?' ('+fmt(s.r.from)+' – '+fmt(s.r.to)+')':''} · Extracted ${fmt(today())}</p>`;
  const y=['1','2','3'].includes(me.yr)?me.yr:'3';h+=`<h2>Progress – ${esc(YRN[y])}</h2>`+t(['Requirement','Required','Credited','Breakdown'],progress(y,D.cases,D.att).map(p=>[p.name+(p.opt?' (optional)':''),p.total,p.done,p.parts]));
@@ -504,13 +514,40 @@ $('#x_print').onclick=()=>{const s=sel(),me=D.me;const t=(h,rows)=>`<table><tr>$
  if(s.att.length)h+=`<h2>Attendance (${s.att.length})</h2>`+t(['#','Date','Activity','Topic','Tutor'],s.att.map((a,i)=>[i+1,fmt(a.date),ATTN[a.type]||'',a.title||'',a.tut||'']));
  $('#print').innerHTML=h;try{window.print()}catch(e){toast('Printing not available here',1)}};
 
+/* ---------- unit sync (Google Sheet via Apps Script) ---------- */
+let sTimer,syncing=false;
+function touch(){D.dirty=true;save();clearTimeout(sTimer);sTimer=setTimeout(()=>syncNow(false),4000)}
+function ago(t){if(!t)return'never';const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'}
+function syncStat(){const el=$('#s_stat');if(!el)return;if(!D.sync.url){el.textContent='Not set up. Add the sync link and unit code in Profile.';$('#s_now').classList.add('hide');return}
+ $('#s_now').classList.remove('hide');el.textContent=(syncing?'Syncing… ':'')+'Last synced: '+ago(D.lastSync)+(D.dirty?' · new entries waiting':' · up to date')+(D.syncErr?' · '+D.syncErr:'');el.style.color=D.syncErr?'var(--red)':''}
+function payload(){const me=D.me,nm=me.name||'(no name)',Y=y=>y==='AL'?'AL':'R'+y;
+ const cases=D.cases.map(c=>[nm,me.unit||'',Y(c.yr),c.date,c.file||'',LOCN[c.loc]||'',c.dx||'',procName(c),ROLEN[c.role]||c.role,c.sup||'',c.com||'',c.ts?new Date(c.ts).toISOString():'',c.id]);
+ const att=D.att.map(a=>[nm,me.unit||'',Y(a.yr),a.date,ATTN[a.type]||'',a.title||'',a.tut||'',a.id]);
+ const prog=[];for(const y of['1','2','3'])for(const p of progress(y,D.cases,D.att))prog.push([nm,me.unit||'',Y(y),p.name+(p.opt?' (optional)':''),p.total,p.done,Math.max(p.total-p.done,0),p.parts]);
+ const cy=['1','2','3'].includes(me.yr)?me.yr:'3',cp=progress(cy,D.cases,D.att).filter(p=>!p.opt);
+ const pct=cp.length?Math.round(100*cp.reduce((a,p)=>a+p.done,0)/cp.reduce((a,p)=>a+p.total,0)):0;
+ const behind=cp.filter(p=>p.done<p.total).sort((a,b)=>a.done/a.total-b.done/b.total).slice(0,3).map(p=>p.name+' '+p.done+'/'+p.total).join('; ');
+ const last=D.cases.reduce((m,c)=>c.date>m?c.date:m,'');
+ const res=[[nm,YRN[me.yr]||'',me.unit||'',me.mentor||'',new Date().toISOString().slice(0,16).replace('T',' '),D.cases.length,D.cases.filter(c=>c.yr===me.yr).length,pct,cp.filter(p=>p.done>=p.total).length+'/'+cp.length,behind,last,D.att.length]];
+ return{code:D.sync.code,device:D.devId,resident:res,cases,att,progress:prog}}
+async function syncNow(manual){if(!D.sync.url||syncing)return;if(!navigator.onLine){if(manual)toast('No internet – will sync later',1);return}
+ syncing=true;syncStat();
+ try{const r=await fetch(D.sync.url,{method:'POST',body:JSON.stringify(payload())});const j=await r.json();
+  if(!j.ok)throw new Error(j.error||'Sync refused');D.lastSync=Date.now();D.dirty=false;D.syncErr='';save();if(manual)toast('Synced with unit sheet ✓')}
+ catch(e){D.syncErr=String(e.message||e).slice(0,80);save();if(manual)toast('Sync failed: '+D.syncErr,1)}
+ syncing=false;syncStat()}
+$('#s_now').onclick=()=>syncNow(true);
+addEventListener('online',()=>{if(D.dirty)syncNow(false)});
+
 /* ---------- profile ---------- */
-function loadMe(){const m=D.me;$('#m_name').value=m.name||'';$('#m_yr').value=m.yr||'1';$('#m_unit').value=m.unit||'5';$('#m_mentor').value=m.mentor||'';$('#m_start').value=m.start||'';$('#m_grad').value=m.grad||'';$('#m_sups').value=m.sups||''}
+function loadMe(){const m=D.me;$('#m_name').value=m.name||'';$('#m_yr').value=m.yr||'1';$('#m_unit').value=m.unit||'5';$('#m_mentor').value=m.mentor||'';$('#m_start').value=m.start||'';$('#m_grad').value=m.grad||'';$('#m_sups').value=m.sups||'';$('#m_surl').value=D.sync.url||'';$('#m_scode').value=D.sync.code||''}
 $('#m_unit').addEventListener('change',()=>{$('#m_mentor').value=UNITS[$('#m_unit').value]||''});
-$('#fMe').addEventListener('submit',e=>{e.preventDefault();Object.assign(D.me,{name:$('#m_name').value.trim(),yr:$('#m_yr').value,unit:$('#m_unit').value,mentor:$('#m_mentor').value.trim(),start:$('#m_start').value,grad:$('#m_grad').value.trim(),sups:$('#m_sups').value});save();header();resetCase();resetAtt();$('#p_yr').dataset.set='';toast('Profile saved');go('add')});
+$('#fMe').addEventListener('submit',e=>{e.preventDefault();Object.assign(D.me,{name:$('#m_name').value.trim(),yr:$('#m_yr').value,unit:$('#m_unit').value,mentor:$('#m_mentor').value.trim(),start:$('#m_start').value,grad:$('#m_grad').value.trim(),sups:$('#m_sups').value});D.sync={url:$('#m_surl').value.trim(),code:$('#m_scode').value.trim()};touch();header();resetCase();resetAtt();$('#p_yr').dataset.set='';toast('Profile saved');go('add')});
 
 /* ---------- start ---------- */
+{const q=new URLSearchParams(location.search);if(q.get('sync')){D.sync={url:q.get('sync'),code:q.get('code')||''};save();try{history.replaceState(null,'',location.pathname)}catch(e){}}}
 header();resetCase();resetAtt();
+if(D.dirty||(D.sync.url&&Date.now()-(D.lastSync||0)>864e5))setTimeout(()=>syncNow(false),2500);
 if(!D.me.name){go('me');toast('Start by entering your data')}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
