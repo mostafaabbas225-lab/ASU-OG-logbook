@@ -210,12 +210,12 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
       <div><label for="m_yr">Current grade</label><select id="m_yr"></select></div>
       <div><label for="m_unit">Unit</label><select id="m_unit"></select></div>
     </div>
-    <label for="m_mentor">Mentor</label><input id="m_mentor">
+    <label for="m_mentor">Mentor</label><input id="m_mentor" list="staffList"><datalist id="staffList"></datalist>
     <div class="row">
       <div><label for="m_start">Began program on</label><input type="date" id="m_start"></div>
       <div><label for="m_grad">Graduated</label><input id="m_grad" placeholder="e.g. 2023"></div>
     </div>
-    <label for="m_sups">Supervisors & tutors (one per line, shown in drop-downs)</label>
+    <label for="m_sups">Other supervisors & tutors (one per line). Unit staff are already listed.</label>
     <textarea id="m_sups" rows="5"></textarea>
     <h2 style="margin-top:18px">Unit sync (Google Sheet)</h2>
     <p class="note" style="margin:0">Given by your unit manager. Patient names never leave this phone; only file numbers are sent.</p>
@@ -242,7 +242,14 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
 {
 /* ---------- reference data (from the program logbook) ---------- */
 const YEARS=[['1','Resident – 1st year'],['2','Resident – 2nd year'],['3','Resident – 3rd year'],['AL','Assistant lecturer']];
-const UNITS={1:'L Dr/ Rania Hassan & L Dr/ Marwa Abd El Mowla',2:'L Dr/ Ahmed Gamal',3:'L Dr/ Salma Nassar & L Dr/ Mohammed El Sewify',4:'L Dr/ Ahmed Gamal',5:'L Dr/ Mustafa Abbas',6:'L Dr/ Ahmed Selim'};
+const STAFF={5:[
+ ['Professors emeritus','Prof. Dr.',['Hassanein Ali Marei Makhlouf','Essam Mohamed Khater','Maher Abdel-Razek Ahmed Emran','Ahmed Rashed Mohamed Rashed','Sherif Saleh El-Gheitany','Mohamed Ibrahim Mohamed Amer','Amr Nadim','Alaa El-Din Abdel-Aziz El-Feky','Salah Taha Ahmed Fayed','Magdy Hassan Ahmed Kolaib','Hatem Hussein Radwan El-Gamal','Ehab Abdel-Fattah','Fekreya Ahmed Mohamed Salama']],
+ ['Professors','Prof. Dr.',['Karam Mohamed Bayoumi','Nashwa El-Saeed Hassan','Walid Mohamed El-Bassiouny','Mortada El-Sayed Ahmed','Mohamed Abdel-Latif Abdel-Halim','Amr Sayed Helmy','Mohamed Mahmoud Abdel-Aleem']],
+ ['Assistant professors','A. Prof. Dr.',['Nermeen Ahmed Mostafa El-Ghareeb','Reda Mokhtar Kamal Ghanem','Mohamed Saeed Khallaf El-Sayed','Alaa Mohamed Atef Abdel-Malek','Rania Gamal Saqaan']],
+ ['Lecturers','L. Dr.',['Mostafa Mohamed Abbas Mohamed','Mohamed Ibrahim Ahmed Ibrahim','Mahmoud Nabil Abdallah Mohamed Moussa','Nader Mohamed Ibrahim Mohamed','Mohamed Soliman Hussein','Gehad Sayed Abdel-Rahman','Mohamed Samir Nomany Ismail','Alaa Mostafa','Safaa El-Hosseiny']],
+ ['Assistant lecturers','AL Dr.',['Esraa Hussein Fouad','Sara Abdel-Razek','Abdel-Rahman El-Abbasy','Amr Adel Shawky Mahmoud','Esraa Ali Abdel-Hamid Mohamed','Nermeen Mohamed','Aya El-Sayed']]]};
+const staffOf=u=>(STAFF[u]||[]).map(([g,t,ns])=>[g,ns.map(n=>t+' '+n)]);
+const UNITS={1:'L Dr/ Rania Hassan & L Dr/ Marwa Abd El Mowla',2:'L Dr/ Ahmed Gamal',3:'L Dr/ Salma Nassar & L Dr/ Mohammed El Sewify',4:'L Dr/ Ahmed Gamal',5:'L. Dr. Mostafa Mohamed Abbas Mohamed',6:'L Dr/ Ahmed Selim'};
 const LOCS=[['OPD','Outpatient clinic','Outpatient clinic'],['ER','Emergency (casualty)','Emergency'],['LW','Labour ward','Labour ward'],['OR','Operating theatre (operative list)',''],['WARD','Inpatient ward','Inpatient ward'],['US','Ultrasound & CTG unit','Ultrasound & CTG'],['FP','Family planning clinic','Family planning'],['ONC','Gyn-onc & early cancer detection','Gyn-onc & ECD'],['URO','Urogynecology unit','Urogynecology']];
 const ROLES=[['O','Observer'],['AS','Assistant'],['A','Assisted (I performed, senior assisted)'],['S','Supervised'],['D','Dependable / surgeon'],['AJ','Assisting junior resident']];
 const PROCS=[
@@ -353,8 +360,11 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const opts=(arr,sel,blank)=>(blank?`<option value="">${esc(blank)}</option>`:'')+arr.map(([v,t])=>`<option value="${esc(v)}"${v===sel?' selected':''}>${esc(t)}</option>`).join('');
 let tt;function toast(m,bad){const t=$('#toast');t.textContent=m;t.style.background=bad?'linear-gradient(180deg,#e43049,#8d0a1c)':'linear-gradient(180deg,#22b36b,#127a47)';t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
 function ask(msg,yes){$('#m_msg').textContent=msg;$('#modal').classList.remove('hide');$('#m_yes').onclick=()=>{$('#modal').classList.add('hide');yes()};$('#m_no').onclick=()=>$('#modal').classList.add('hide')}
-const sups=()=>uniq([...(D.me.sups||'').split('\n').map(s=>s.trim()).filter(Boolean),...(D.me.mentor?[D.me.mentor]:[])]);
-function fillSup(sel,other,val){const list=sups();const has=val&&list.includes(val);$(sel).innerHTML=opts(list.map(s=>[s,s]),has?val:'','— choose —')+`<option value="__o"${val&&!has?' selected':''}>Other…</option>`;$(other).value=val&&!has?val:'';$(other).classList.toggle('hide',!(val&&!has))}
+const sups=()=>{const st=staffOf(D.me.unit).flatMap(g=>g[1]);return uniq([...(D.me.sups||'').split('\n').map(s=>s.trim()).filter(Boolean),...(D.me.mentor&&!st.includes(D.me.mentor)?[D.me.mentor]:[])]).filter(x=>!st.includes(x))};
+function fillSup(sel,other,val){const groups=staffOf(D.me.unit),mine=sups(),all=[...groups.flatMap(g=>g[1]),...mine];const has=val&&all.includes(val);
+ const o=v=>`<option value="${esc(v)}"${v===val?' selected':''}>${esc(v)}</option>`;
+ $(sel).innerHTML=`<option value="">— choose —</option>`+groups.map(([g,ns])=>`<optgroup label="${esc(g)}">${ns.map(o).join('')}</optgroup>`).join('')+(mine.length?`<optgroup label="My list">${mine.map(o).join('')}</optgroup>`:'')+`<option value="__o"${val&&!has?' selected':''}>Other…</option>`;
+ $(other).value=val&&!has?val:'';$(other).classList.toggle('hide',!(val&&!has))}
 const pickVal=(sel,other)=>$(sel).value==='__o'?$(other).value.trim():$(sel).value;
 function bindOther(sel,other){$(sel).addEventListener('change',()=>{const o=$(sel).value==='__o'||$(sel).value==='other';$(other).classList.toggle('hide',!o);if(o)$(other).focus()})}
 
@@ -538,7 +548,7 @@ $('#s_now').onclick=()=>syncNow(true);
 addEventListener('online',()=>{if(D.dirty)syncNow(false)});
 
 /* ---------- profile ---------- */
-function loadMe(){const m=D.me;$('#m_name').value=m.name||'';$('#m_yr').value=m.yr||'1';$('#m_unit').value=m.unit||'5';$('#m_mentor').value=m.mentor||'';$('#m_start').value=m.start||'';$('#m_grad').value=m.grad||'';$('#m_sups').value=m.sups||'';$('#m_surl').value=D.sync.url||'';$('#m_scode').value=D.sync.code||''}
+function loadMe(){const m=D.me;$('#staffList').innerHTML=staffOf(m.unit||'5').flatMap(g=>g[1]).map(n=>`<option value="${esc(n)}">`).join('');$('#m_name').value=m.name||'';$('#m_yr').value=m.yr||'1';$('#m_unit').value=m.unit||'5';$('#m_mentor').value=m.mentor||'';$('#m_start').value=m.start||'';$('#m_grad').value=m.grad||'';$('#m_sups').value=m.sups||'';$('#m_surl').value=D.sync.url||'';$('#m_scode').value=D.sync.code||''}
 $('#m_unit').addEventListener('change',()=>{$('#m_mentor').value=UNITS[$('#m_unit').value]||''});
 $('#fMe').addEventListener('submit',e=>{e.preventDefault();Object.assign(D.me,{name:$('#m_name').value.trim(),yr:$('#m_yr').value,unit:$('#m_unit').value,mentor:$('#m_mentor').value.trim(),start:$('#m_start').value,grad:$('#m_grad').value.trim(),sups:$('#m_sups').value});D.sync={url:$('#m_surl').value.trim(),code:$('#m_scode').value.trim()};touch();header();resetCase();resetAtt();$('#p_yr').dataset.set='';toast('Profile saved');go('add')});
 
