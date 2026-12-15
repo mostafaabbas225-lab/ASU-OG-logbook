@@ -20,11 +20,13 @@ function doGet(e) {
   const viewer = whoIs(ss, String(p.mgr));
   if (!viewer) return out({ok:false, error:'Wrong or inactive access code'});
   logAccess(ss, viewer, p.action === 'resident' ? 'Opened resident ' + (p.device || '') : 'Opened dashboard');
-  if (p.action === 'summary') return out({ok:true, viewer: viewer, residents: readSheet(ss, 'Residents')});
+  const role = viewer === 'Unit manager' ? 'manager' : 'staff';
+  if (p.action === 'summary') return out({ok:true, viewer: viewer, role: role, residents: readSheet(ss, 'Residents'),
+    evals: readSheet(ss, 'Evaluations').map(e => ({'Device': e['Device'], 'Type': e['Type'], 'Decision': e['Decision'], 'Saved at': e['Saved at']}))});
   if (p.action === 'resident') {
     const dev = String(p.device || '');
     const mine = r => String(r['Device']) === dev;
-    return out({ok:true, progress: readSheet(ss, 'Progress').filter(mine), cases: readSheet(ss, 'Cases').filter(mine), att: readSheet(ss, 'Attendance').filter(mine)});
+    return out({ok:true, progress: readSheet(ss, 'Progress').filter(mine), cases: readSheet(ss, 'Cases').filter(mine), att: readSheet(ss, 'Attendance').filter(mine), evals: readSheet(ss, 'Evaluations').filter(mine)});
   }
   return out({ok:false, error:'Unknown action'});
 }
@@ -83,6 +85,31 @@ function logAccess(ss, who, what) {
   sh.appendRow([new Date(), who, what]);
 }
 
+/* ---------- evaluations ---------- */
+const EVAL_BASE = ['Saved at','Evaluator','Type','Resident','Device','Period','Evaluation date','Rotation from','Rotation to','Overall','Patient care','Medical knowledge','Communication','Professionalism','Surgical skills','Decision','Strengths','To improve','Scores (JSON)'];
+function saveEval(d) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const viewer = whoIs(ss, String(d.mgr || ''));
+  if (!viewer) return out({ok:false, error:'Wrong or inactive access code'});
+  if (d.type === 'Final' && viewer !== 'Unit manager') return out({ok:false, error:'Only the unit manager can save the final evaluation'});
+  const head = EVAL_BASE.concat(d.itemHead || []);
+  let sh = ss.getSheetByName('Evaluations');
+  if (!sh) sh = ss.insertSheet('Evaluations');
+  sh.getRange(1,1,1,head.length).setValues([head]).setFontWeight('bold').setBackground('#13306b').setFontColor('#ffffff');
+  sh.setFrozenRows(1);
+  const st = d.stats || {};
+  const row = [new Date(), viewer, d.type === 'Final' ? 'Final' : 'Interim', d.resident || '', String(d.device || ''), d.period || '', d.date || '', d.from || '', d.to || '',
+    st.avg, st.A, st.B, st.C, st.D, st.E, d.decision || '', d.strengths || '', d.improve || '', JSON.stringify(d.scores || {})].concat(d.itemRow || []);
+  // a new final evaluation replaces the previous final one for the same resident
+  if (d.type === 'Final' && sh.getLastRow() > 1) {
+    const v = sh.getRange(2,1,sh.getLastRow()-1,5).getValues();
+    for (let i = v.length - 1; i >= 0; i--) if (v[i][2] === 'Final' && String(v[i][4]) === String(d.device)) sh.deleteRow(i + 2);
+  }
+  sh.appendRow(row);
+  logAccess(ss, viewer, (d.type === 'Final' ? 'Final evaluation: ' : 'Evaluation: ') + (d.resident || ''));
+  return out({ok:true});
+}
+
 function readSheet(ss, name) {
   const sh = ss.getSheetByName(name);
   if (!sh || sh.getLastRow() < 2) return [];
@@ -95,6 +122,7 @@ function doPost(e) {
   lock.waitLock(25000);
   try {
     const d = JSON.parse(e.postData.contents);
+    if (d.action === 'eval') return saveEval(d);
     if (String(d.code) !== UNIT_CODE) return out({ok:false, error:'Wrong unit code'});
     const dev = String(d.device || '');
     if (!dev) return out({ok:false, error:'Missing device id'});
