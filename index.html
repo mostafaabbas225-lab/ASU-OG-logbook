@@ -190,7 +190,7 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
   <div class="card" id="syncCard">
     <h2>Unit sync</h2>
     <p class="note" id="s_stat"></p>
-    <button class="btn navy" id="s_now">Sync now</button>
+    <p class="note" style="margin:6px 0 0">Syncing is automatic whenever there is internet. The button is only needed if you want to check it now.</p><button class="btn alt" id="s_now">Sync now</button>
   </div>
   <div class="card">
     <h2>Backup</h2>
@@ -584,7 +584,15 @@ async function syncNow(manual){if(!SY().url||syncing||D.mgr)return;if(!navigator
  catch(e){D.syncErr=String(e.message||e).slice(0,80);save();if(manual)toast('Sync failed: '+D.syncErr,1)}
  syncing=false;syncStat()}
 $('#s_now').onclick=()=>syncNow(true);
-addEventListener('online',()=>{if(D.dirty)syncNow(false)});
+/* Fully automatic sync: residents never need to press anything. */
+function autoSync(force){if(!D.me.name||D.mgr||!SY().url)return;
+ const since=Date.now()-(D.lastSync||0);
+ if(force||D.dirty||since>30*6e4)syncNow(false)}            // pending changes, or more than 30 min since last sync
+addEventListener('online',()=>autoSync(true));                // internet came back
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')autoSync()});  // app brought back to the screen
+addEventListener('pageshow',()=>autoSync());
+setInterval(()=>{if(D.dirty)autoSync()},2*6e4);               // keep retrying every 2 min while something is waiting
+setInterval(()=>autoSync(),30*6e4);                            // and a regular check every 30 min while the app is open
 
 /* ---------- unit manager dashboard ---------- */
 let UD=null;
@@ -695,7 +703,7 @@ $('#fMe').addEventListener('submit',e=>{e.preventDefault();Object.assign(D.me,{n
 /* ---------- start ---------- */
 {const q=new URLSearchParams(location.search);if(q.get('sync')){D.sync={url:q.get('sync'),code:q.get('code')||''};save();try{history.replaceState(null,'',location.pathname)}catch(e){}}}
 header();resetCase();resetAtt();
-if(D.me.name&&(D.dirty||(SY().url&&Date.now()-(D.lastSync||0)>6*36e5)))setTimeout(()=>syncNow(false),2500);
+setTimeout(()=>autoSync(true),2500);                           // every time the app opens
 {const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(ios&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)$('#iosWarn').classList.remove('hide')}
 if(D.mgr){go('me');$('#m_unitdash').click()}else if(!D.me.name){go('me');toast('Start by entering your data')}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
