@@ -16,15 +16,71 @@ const SHEETS = {
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (!p.mgr) return out({ok:true, app:'asu-logbook-sync'});
-  if (String(p.mgr) !== MANAGER_CODE || MANAGER_CODE === 'CHANGE-ME-TOO') return out({ok:false, error:'Wrong manager code'});
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (p.action === 'summary') return out({ok:true, residents: readSheet(ss, 'Residents')});
+  const viewer = whoIs(ss, String(p.mgr));
+  if (!viewer) return out({ok:false, error:'Wrong or inactive access code'});
+  logAccess(ss, viewer, p.action === 'resident' ? 'Opened resident ' + (p.device || '') : 'Opened dashboard');
+  if (p.action === 'summary') return out({ok:true, viewer: viewer, residents: readSheet(ss, 'Residents')});
   if (p.action === 'resident') {
     const dev = String(p.device || '');
     const mine = r => String(r['Device']) === dev;
     return out({ok:true, progress: readSheet(ss, 'Progress').filter(mine), cases: readSheet(ss, 'Cases').filter(mine), att: readSheet(ss, 'Attendance').filter(mine)});
   }
   return out({ok:false, error:'Unknown action'});
+}
+
+/* ---------- staff access ---------- */
+const STAFF_SHEET = 'Staff access';
+const STAFF_HEAD = ['Name','Rank','Access code','Active (Yes/No)','Last viewed'];
+const STAFF_LIST = [
+  ['Prof. Dr.','Professor emeritus',['Hassanein Ali Marei Makhlouf','Essam Mohamed Khater','Maher Abdel-Razek Ahmed Emran','Ahmed Rashed Mohamed Rashed','Sherif Saleh El-Gheitany','Mohamed Ibrahim Mohamed Amer','Amr Nadim','Alaa El-Din Abdel-Aziz El-Feky','Salah Taha Ahmed Fayed','Magdy Hassan Ahmed Kolaib','Hatem Hussein Radwan El-Gamal','Ehab Abdel-Fattah','Fekreya Ahmed Mohamed Salama']],
+  ['Prof. Dr.','Professor',['Karam Mohamed Bayoumi','Nashwa El-Saeed Hassan','Walid Mohamed El-Bassiouny','Mortada El-Sayed Ahmed','Mohamed Abdel-Latif Abdel-Halim','Amr Sayed Helmy','Mohamed Mahmoud Abdel-Aleem','Noha Rabie','Radwa El-Rashidy','Noha Abdel-Sattar']],
+  ['A. Prof. Dr.','Assistant professor',['Nermeen Ahmed Mostafa El-Ghareeb','Reda Mokhtar Kamal Ghanem','Mohamed Saeed Khallaf El-Sayed','Alaa Mohamed Atef Abdel-Malek']],
+  ['L. Dr.','Lecturer',['Mostafa Mohamed Abbas Mohamed','Mohamed Ibrahim Ahmed Ibrahim','Mahmoud Nabil Abdallah Mohamed Moussa','Nader Mohamed Ibrahim Mohamed','Mohamed Soliman Hussein','Gehad Sayed Abdel-Rahman','Mohamed Samir Nomany Ismail','Alaa Mostafa','Safaa El-Hosseiny']],
+  ['AL Dr.','Assistant lecturer',['Esraa Hussein Fouad','Sara Abdel-Razek','Abdel-Rahman El-Abbasy','Amr Adel Shawky Mahmoud','Esraa Ali Abdel-Hamid Mohamed','Nermeen Mohamed','Aya El-Sayed']]];
+
+function newCode() {
+  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = '';
+  for (let i = 0; i < 6; i++) c += a[Math.floor(Math.random() * a.length)];
+  return 'U5-' + c;
+}
+
+/** Creates the Staff access page once, pre-filled with the unit staff (all switched off). */
+function staffSheet(ss) {
+  let sh = ss.getSheetByName(STAFF_SHEET);
+  if (sh) return sh;
+  sh = ss.insertSheet(STAFF_SHEET);
+  const rows = [];
+  STAFF_LIST.forEach(([t, rank, names]) => names.forEach(n => rows.push([t + ' ' + n, rank, newCode(), 'No', ''])));
+  sh.getRange(1,1,1,STAFF_HEAD.length).setValues([STAFF_HEAD]).setFontWeight('bold').setBackground('#13306b').setFontColor('#ffffff');
+  sh.setFrozenRows(1);
+  sh.getRange(2,1,rows.length,STAFF_HEAD.length).setNumberFormat('@').setValues(rows);
+  sh.getRange(2,4,rows.length,1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Yes','No'],true).build());
+  sh.autoResizeColumns(1, STAFF_HEAD.length);
+  return sh;
+}
+
+/** Returns the viewer's name for a valid code, or '' when the code is wrong or switched off. */
+function whoIs(ss, code) {
+  if (!code) return '';
+  if (code === MANAGER_CODE && MANAGER_CODE !== 'CHANGE-ME-TOO') return 'Unit manager';
+  const sh = staffSheet(ss);
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return '';
+  const v = sh.getRange(2,1,n,STAFF_HEAD.length).getValues();
+  for (let i = 0; i < v.length; i++) {
+    if (String(v[i][2]).trim().toUpperCase() === code.trim().toUpperCase() && /^y/i.test(String(v[i][3]))) {
+      sh.getRange(i + 2, 5).setValue(new Date());
+      return String(v[i][0]);
+    }
+  }
+  return '';
+}
+
+function logAccess(ss, who, what) {
+  let sh = ss.getSheetByName('Access log');
+  if (!sh) { sh = ss.insertSheet('Access log'); sh.appendRow(['Time','Who','What']); sh.getRange(1,1,1,3).setFontWeight('bold').setBackground('#13306b').setFontColor('#ffffff'); sh.setFrozenRows(1); }
+  sh.appendRow([new Date(), who, what]);
 }
 
 function readSheet(ss, name) {
