@@ -100,6 +100,7 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
 <main>
 <!-- ENTRY -->
 <section class="view on" id="v-add">
+  <div class="card hide" id="iosWarn" style="border-inline-start:5px solid var(--red)"><b>Use the home-screen icon only</b><p class="note" style="margin:4px 0 0">You opened the logbook in Safari. Safari and the home-screen app keep separate copies on iPhone. Tap Share → Add to Home Screen, then always open it from the icon.</p></div>
   <div class="seg" id="kindSeg"><button data-k="case" class="on">Case / procedure</button><button data-k="att">Attendance</button></div>
 
   <form id="fCase" class="card" autocomplete="off">
@@ -423,7 +424,7 @@ $('#fCase').addEventListener('submit',e=>{e.preventDefault();
  if(editId){Object.assign(D.cases.find(x=>x.id===editId),c,{upd:Date.now()});touch();toast('Case updated');resetCase();go('rec');return}
  c.id=uid();c.ts=Date.now();D.cases.push(c);touch();toast('Saved ✓');resetCase({date:c.date,yr:c.yr,loc:c.loc,sup:c.sup});$('#c_file').focus()});
 $('#c_cancel').onclick=()=>{resetCase();go('rec')};
-$('#c_del').onclick=()=>ask('Delete this case permanently?',()=>{D.cases=D.cases.filter(x=>x.id!==editId);touch();toast('Deleted');resetCase();go('rec')});
+$('#c_del').onclick=()=>ask('Delete this case permanently?',()=>{D.del=uniq([...(D.del||[]),editId]);D.cases=D.cases.filter(x=>x.id!==editId);touch();toast('Deleted');resetCase();go('rec')});
 
 /* ---------- attendance form ---------- */
 function resetAtt(keep){editAtt=null;$('#attTitle').textContent='New attendance';['#a_cancel','#a_del'].forEach(s=>$(s).classList.add('hide'));$('#a_date').value=(keep&&keep.date)||today();$('#a_yr').value=D.me.yr||'1';$('#a_type').value=(keep&&keep.type)||'';$('#a_title').value='';fillSup('#a_tut','#a_tut_o','');$('#a_err').textContent=''}
@@ -433,7 +434,7 @@ $('#fAtt').addEventListener('submit',e=>{e.preventDefault();const a={date:$('#a_
  if(editAtt){Object.assign(D.att.find(x=>x.id===editAtt),a);touch();toast('Updated');resetAtt();go('rec');return}
  a.id=uid();a.ts=Date.now();D.att.push(a);touch();toast('Saved ✓');resetAtt({date:a.date,type:a.type});todayNote()});
 $('#a_cancel').onclick=()=>{resetAtt();go('rec')};
-$('#a_del').onclick=()=>ask('Delete this attendance entry?',()=>{D.att=D.att.filter(x=>x.id!==editAtt);touch();toast('Deleted');resetAtt();go('rec')});
+$('#a_del').onclick=()=>ask('Delete this attendance entry?',()=>{D.del=uniq([...(D.del||[]),editAtt]);D.att=D.att.filter(x=>x.id!==editAtt);touch();toast('Deleted');resetAtt();go('rec')});
 function todayNote(){const t=today();const n=D.cases.filter(c=>c.date===t).length,a=D.att.filter(c=>c.date===t).length;$('#todayNote').textContent=`Today: ${n} case${n===1?'':'s'}, ${a} attendance · Total: ${D.cases.length} cases`}
 
 /* ---------- records ---------- */
@@ -554,19 +555,32 @@ function ago(t){if(!t)return'never';const m=Math.round((Date.now()-t)/6e4);retur
 function syncStat(){const el=$('#s_stat');if(!el)return;if(!SY().url){el.textContent='Not set up. Add the sync link and unit code in Profile.';$('#s_now').classList.add('hide');return}
  $('#s_now').classList.remove('hide');el.textContent=(syncing?'Syncing… ':'')+'Last synced: '+ago(D.lastSync)+(D.dirty?' · new entries waiting':' · up to date')+(D.syncErr?' · '+D.syncErr:'');el.style.color=D.syncErr?'var(--red)':''}
 function payload(){const me=D.me,nm=me.name||'(no name)',Y=y=>y==='AL'?'AL':'R'+y;
- const cases=D.cases.map(c=>[nm,me.unit||'',Y(c.yr),c.date,c.file||'',LOCN[c.loc]||'',c.dx||'',procName(c),ROLEN[c.role]||c.role,c.sup||'',c.com||'',c.ts?new Date(c.ts).toISOString():'',c.id]);
- const att=D.att.map(a=>[nm,me.unit||'',Y(a.yr),a.date,ATTN[a.type]||'',a.title||'',a.tut||'',a.id]);
+ const cases=D.cases.map(c=>[nm,me.unit||'',Y(c.yr),c.date,c.file||'',LOCN[c.loc]||'',c.dx||'',procName(c),ROLEN[c.role]||c.role,c.sup||'',c.com||'',c.ts?new Date(c.ts).toISOString():'',c.id,JSON.stringify(c)]);
+ const att=D.att.map(a=>[nm,me.unit||'',Y(a.yr),a.date,ATTN[a.type]||'',a.title||'',a.tut||'',a.id,JSON.stringify(a)]);
  const prog=[];for(const y of['1','2','3'])for(const p of progress(y,D.cases,D.att))prog.push([nm,me.unit||'',Y(y),p.name+(p.opt?' (optional)':''),p.total,p.done,Math.max(p.total-p.done,0),p.parts]);
  const cy=['1','2','3'].includes(me.yr)?me.yr:'3',cp=progress(cy,D.cases,D.att).filter(p=>!p.opt);
  const pct=cp.length?Math.round(100*cp.reduce((a,p)=>a+p.done,0)/cp.reduce((a,p)=>a+p.total,0)):0;
  const behind=cp.filter(p=>p.done<p.total).sort((a,b)=>a.done/a.total-b.done/b.total).slice(0,3).map(p=>p.name+' '+p.done+'/'+p.total).join('; ');
  const last=D.cases.reduce((m,c)=>c.date>m?c.date:m,'');
  const res=[[nm,YRN[me.yr]||'',me.unit||'',me.mentor||'',new Date().toISOString().slice(0,16).replace('T',' '),D.cases.length,D.cases.filter(c=>c.yr===me.yr).length,pct,cp.filter(p=>p.done>=p.total).length+'/'+cp.length,behind,last,D.att.length,D.installed||'',PLAT()]];
- return{code:SY().code,device:D.devId,resident:res,cases,att,progress:prog}}
+ const pk=V2?pkey():D.devId,old=V2?uniq([D.devId,D.pk].filter(x=>x&&x!==pk)):[];
+ return{code:SY().code,device:pk,old,del:D.del||[],resident:res,cases,att,progress:prog}}
+let V2=false;
+const pkey=()=>(D.me.unit||'5')+'|'+String(D.me.name||'').toLowerCase().replace(/\b(dr|prof|a\.?\s*prof|l|al)\.?\s+/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+/* Before sending, bring in this resident's entries saved from any other copy (Safari / home-screen app / another phone). */
+async function pullMine(){V2=false;if(!D.me.name)return;const k=pkey();
+ const u=SY().url+'?action=mine&code='+encodeURIComponent(SY().code)+'&key='+encodeURIComponent(k);
+ const j=await fetch(u).then(r=>r.json());if(!j.ok||!j.v)return;   // older sheet script: keep the old behaviour
+ V2=true;const del=new Set([...(D.del||[]),...(j.del||[])]);D.del=[...del];
+ const have=new Set(D.cases.map(c=>c.id)),haveA=new Set(D.att.map(a=>a.id));let n=0;
+ (j.cases||[]).forEach(c=>{if(c&&c.id&&!have.has(c.id)&&!del.has(c.id)){D.cases.push(c);n++}});
+ (j.att||[]).forEach(a=>{if(a&&a.id&&!haveA.has(a.id)&&!del.has(a.id)){D.att.push(a);n++}});
+ D.cases=D.cases.filter(c=>!del.has(c.id));D.att=D.att.filter(a=>!del.has(a.id));
+ if(n){save();toast(n+' entr'+(n===1?'y':'ies')+' added from your other copy')}}
 async function syncNow(manual){if(!SY().url||syncing||D.mgr)return;if(!navigator.onLine){if(manual)toast('No internet – will sync later',1);return}
  syncing=true;syncStat();
- try{const r=await fetch(SY().url,{method:'POST',body:JSON.stringify(payload())});const j=await r.json();
-  if(!j.ok)throw new Error(j.error||'Sync refused');D.lastSync=Date.now();D.dirty=false;D.syncErr='';save();if(manual)toast('Synced with unit sheet ✓')}
+ try{await pullMine();const r=await fetch(SY().url,{method:'POST',body:JSON.stringify(payload())});const j=await r.json();
+  if(!j.ok)throw new Error(j.error||'Sync refused');if(V2)D.pk=pkey();D.lastSync=Date.now();D.dirty=false;D.syncErr='';save();if(manual)toast('Synced with unit sheet ✓')}
  catch(e){D.syncErr=String(e.message||e).slice(0,80);save();if(manual)toast('Sync failed: '+D.syncErr,1)}
  syncing=false;syncStat()}
 $('#s_now').onclick=()=>syncNow(true);
@@ -579,7 +593,7 @@ const daysAgo=s=>{if(!s)return 1e9;const d=new Date(String(s).replace(' ','T'));
 const agoD=s=>{const d=daysAgo(s);return d>1e8?'never':d<1?'today':d<2?'yesterday':Math.floor(d)+' days ago'};
 async function uLoad(){$('#u_err').textContent='';const code=$('#u_code').value.trim()||D.mgr||'';if(!code){$('#u_err').textContent='Enter your access code';return}
  $('#u_go').textContent='Loading…';try{UD=await uFetch('mgr='+encodeURIComponent(code)+'&action=summary');D.mgr=code;save();header();uRender()}catch(e){$('#u_err').textContent=String(e.message||e)}$('#u_go').textContent='Open dashboard'}
-function uRender(){const R=UD.residents||[];$('#u_login').classList.add('hide');$('#u_det').classList.add('hide');$('#u_body').classList.remove('hide');
+function uRender(){const R0=UD.residents||[],G={};R0.forEach(r=>{const k=(r['Unit']||'')+'|'+String(r['Resident']||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();const o=G[k];if(!o||(+r['Total cases']||0)>(+o['Total cases']||0)||((+r['Total cases']||0)===(+o['Total cases']||0)&&daysAgo(r['Last sync'])<daysAgo(o['Last sync'])))G[k]=r});const R=Object.values(G);$('#u_login').classList.add('hide');$('#u_det').classList.add('hide');$('#u_body').classList.remove('hide');
  const act=R.filter(r=>daysAgo(r['Last sync'])<=7).length,tot=R.reduce((a,r)=>a+(+r['Total cases']||0),0);
  $('#u_stat').innerHTML=`<div><b>${R.length}</b><span>residents</span></div><div><b>${act}</b><span>active ≤7 days</span></div><div><b>${tot}</b><span>cases logged</span></div>`;
  $('#u_when').textContent=(UD.viewer?'Signed in as '+UD.viewer+' · ':'')+'Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+' · tap a resident for details';
@@ -624,21 +638,22 @@ function renderEvals(r,dev,evals){EVCTX={dev,name:r['Resident'],grade:r['Grade']
  const I=evals.filter(e=>e['Type']!=='Final'),F=evals.filter(e=>e['Type']==='Final'),mgr=UD.role==='manager';
  const row=(e,i)=>{const s=evStats(evParse(e));return`<div class="prog"><div class="t"><span>${e['Type']==='Final'?'Final · '+esc(e['Decision']||''):esc(e['Period']||'Evaluation')}</span><span class="n">${s.avg||'–'} / 5</span></div><div class="p">${esc(e['Evaluator'])} · ${esc(fmt(d10(e['Evaluation date'])))}<br>Patient care ${s.A||'–'} · Knowledge ${s.B||'–'} · Communication ${s.C||'–'} · Professionalism ${s.D||'–'} · Surgical ${s.E||'–'}</div><button class="btn alt" data-pe="${i}" style="min-height:40px;padding:8px;margin-top:8px">Print / PDF</button></div>`};
  $('#ud_eval').innerHTML=`<h2>Evaluations</h2>`+(evals.length?evals.map(row).join(''):'<p class="note">No evaluations yet.</p>')+
-  `<button class="btn" id="ev_new">Evaluate this resident</button>`+(mgr?`<button class="btn navy" id="ev_final">${F.length?'Edit final evaluation':'Final evaluation (end of rotation)'}</button><p class="note">The final form starts from the average of ${I.length} staff evaluation${I.length===1?'':'s'}; you review and adjust each score.</p>`:'');
+  `<button class="btn" id="ev_new">${I.some(e=>e['Evaluator']===UD.viewer)?'Edit or add my evaluation':'Evaluate this resident'}</button>`+(mgr?`<button class="btn navy" id="ev_final">${F.length?'Edit final evaluation':'Final evaluation (end of rotation)'}</button><p class="note">The final form starts from the average of ${I.length} staff evaluation${I.length===1?'':'s'}; you review and adjust each score.</p>`:'');
  $('#ev_new').onclick=()=>evOpen('Interim');if(mgr)$('#ev_final').onclick=()=>evOpen('Final');
  $('#ud_eval').querySelectorAll('[data-pe]').forEach(b=>b.onclick=()=>evPrint(evals[+b.dataset.pe]))}
 function evScores(){const o={};document.querySelectorAll('#u_det .sc[data-k]').forEach(g=>{const b=g.querySelector('button.on');o[g.dataset.k]=b?b.dataset.v:''});return o}
-function evOpen(type){const c=EVCTX,el=$('#u_det'),I=c.evals.filter(e=>e['Type']!=='Final'),prevF=type==='Final'?c.evals.filter(e=>e['Type']==='Final').slice(-1)[0]:null;
+function evOpen(type){const c=EVCTX,el=$('#u_det'),I=c.evals.filter(e=>e['Type']!=='Final'),prevF=type==='Final'?c.evals.filter(e=>e['Type']==='Final').slice(-1)[0]:I.filter(e=>e['Evaluator']===UD.viewer).slice(-1)[0]||null;
  let pre={};const avg={};
  if(type==='Final'){const acc={};I.forEach(e=>{for(const[k,v]of Object.entries(evParse(e))){const n=+v;if(n>=1&&n<=5)(acc[k]=acc[k]||[]).push(n)}});
   for(const k in acc){const a=acc[k];avg[k]={m:Math.round(10*a.reduce((x,y)=>x+y,0)/a.length)/10,n:a.length};pre[k]=String(Math.round(avg[k].m))}
   if(prevF)pre=evParse(prevF)}
+ else if(prevF)pre=evParse(prevF);
  const t=today(),btns=k=>`<div class="sc" data-k="${k}">${[1,2,3,4,5].map(n=>`<button type="button" data-v="${n}" class="${String(pre[k])===String(n)?'on':''}">${n}</button>`).join('')}<button type="button" data-v="" class="na${pre[k]?'':' on'}">N/A</button></div>`;
  const P=['Start of rotation','Month 2','Month 4','Month 6 – end of rotation','Other'];
  el.innerHTML=`<div class="card"><h2>${type==='Final'?'Final evaluation':'Evaluation'}</h2><p style="margin:0"><b>${esc(c.name)}</b></p><p class="note" style="margin:0">${esc(c.grade)} · Unit ${esc(c.unit)} · Evaluator: ${esc(UD.viewer)}</p>
-  <div class="row"><div><label for="ev_date">Evaluation date</label><input type="date" id="ev_date" value="${t}"></div><div><label for="ev_per">Period</label><select id="ev_per">${P.map(p=>`<option${type==='Final'&&p.startsWith('Month 6')?' selected':''}>${p}</option>`).join('')}</select></div></div>
+  <div class="row"><div><label for="ev_date">Evaluation date</label><input type="date" id="ev_date" value="${t}"></div><div><label for="ev_per">Period</label><select id="ev_per">${P.map(p=>`<option${(prevF&&prevF['Period']?prevF['Period']===p:type==='Final'&&p.startsWith('Month 6'))?' selected':''}>${p}</option>`).join('')}</select></div></div>
   ${type==='Final'?`<div class="row"><div><label for="ev_from">Rotation from</label><input type="date" id="ev_from" value="${esc(prevF?d10(prevF['Rotation from']):'')}"></div><div><label for="ev_to">Rotation to</label><input type="date" id="ev_to" value="${esc(prevF?d10(prevF['Rotation to']):t)}"></div></div>`:''}
-  <p class="note" style="margin-top:12px">Score each item 1–5 · ${SCALE.map((s,i)=>(i+1)+' = '+s).join(' · ')} · N/A = not observed</p></div>`+
+  ${type!=='Final'?'<p class="note" style="margin-top:10px">One evaluation per evaluator per period: saving the same period again replaces your earlier one.</p>':''}<p class="note" style="margin-top:12px">Score each item 1–5 · ${SCALE.map((s,i)=>(i+1)+' = '+s).join(' · ')} · N/A = not observed</p></div>`+
   EV.map(s=>`<div class="card"><h2>${esc(s.k[0])}. ${esc(s.t)}</h2><div class="sc all" data-sec="${s.k}"><span class="note">Set all</span>${[1,2,3,4,5].map(n=>`<button type="button" data-v="${n}">${n}</button>`).join('')}</div>`+
    s.items.map((it,i)=>s.sub.map(sb=>{const k=s.k+(i+1)+(sb?'-'+sb:'');return`<div class="evi"><div class="evl">${esc(it)}${sb?` <span class="chip">${sb}</span>`:''}${avg[k]?` <span class="chip">staff avg ${avg[k].m} · n=${avg[k].n}</span>`:''}</div>${btns(k)}</div>`}).join('')).join('')+`</div>`).join('')+
   `<div class="card"><label for="ev_str" style="margin-top:0">Strengths</label><textarea id="ev_str" rows="2">${esc(prevF?prevF['Strengths']:'')}</textarea><label for="ev_imp">Areas to improve</label><textarea id="ev_imp" rows="2">${esc(prevF?prevF['To improve']:'')}</textarea>
@@ -681,6 +696,7 @@ $('#fMe').addEventListener('submit',e=>{e.preventDefault();Object.assign(D.me,{n
 {const q=new URLSearchParams(location.search);if(q.get('sync')){D.sync={url:q.get('sync'),code:q.get('code')||''};save();try{history.replaceState(null,'',location.pathname)}catch(e){}}}
 header();resetCase();resetAtt();
 if(D.me.name&&(D.dirty||(SY().url&&Date.now()-(D.lastSync||0)>6*36e5)))setTimeout(()=>syncNow(false),2500);
+{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(ios&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)$('#iosWarn').classList.remove('hide')}
 if(D.mgr){go('me');$('#m_unitdash').click()}else if(!D.me.name){go('me');toast('Start by entering your data')}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 if('serviceWorker' in navigator){let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl)return;rl=true;if(!document.querySelector('form:focus-within'))location.reload()})}

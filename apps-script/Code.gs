@@ -9,13 +9,14 @@ const MANAGER_CODE = 'CHANGE-ME-TOO';  // your private code (viewing the dashboa
 const SHEETS = {
   'Residents':  {head:['Resident','Grade','Unit','Mentor','Last sync','Total cases','Cases (current year)','Current-year progress %','Targets met','Most behind on','Last case date','Attendance entries','Installed','Platform','Device'], text:false},
   'Progress':   {head:['Resident','Unit','Year','Requirement','Required','Credited','Remaining','Breakdown by role','Device'], text:false},
-  'Cases':      {head:['Resident','Unit','Year','Date','File no.','Place','Diagnosis','Procedure','Role','Supervisor','Comments','Logged at','Entry ID','Device'], text:true},
-  'Attendance': {head:['Resident','Unit','Year','Date','Activity','Topic','Tutor','Entry ID','Device'], text:true}
+  'Cases':      {head:['Resident','Unit','Year','Date','File no.','Place','Diagnosis','Procedure','Role','Supervisor','Comments','Logged at','Entry ID','Raw','Device'], text:true},
+  'Attendance': {head:['Resident','Unit','Year','Date','Activity','Topic','Tutor','Entry ID','Raw','Device'], text:true}
 };
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  if (!p.mgr) return out({ok:true, app:'asu-logbook-sync'});
+  if (p.action === 'mine') return mine(p);
+  if (!p.mgr) return out({ok:true, app:'asu-logbook-sync', v:2});
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const viewer = whoIs(ss, String(p.mgr));
   if (!viewer) return out({ok:false, error:'Wrong or inactive access code'});
@@ -100,14 +101,46 @@ function saveEval(d) {
   const st = d.stats || {};
   const row = [new Date(), viewer, d.type === 'Final' ? 'Final' : 'Interim', d.resident || '', String(d.device || ''), d.period || '', d.date || '', d.from || '', d.to || '',
     st.avg, st.A, st.B, st.C, st.D, st.E, d.decision || '', d.strengths || '', d.improve || '', JSON.stringify(d.scores || {})].concat(d.itemRow || []);
-  // a new final evaluation replaces the previous final one for the same resident
-  if (d.type === 'Final' && sh.getLastRow() > 1) {
-    const v = sh.getRange(2,1,sh.getLastRow()-1,5).getValues();
-    for (let i = v.length - 1; i >= 0; i--) if (v[i][2] === 'Final' && String(v[i][4]) === String(d.device)) sh.deleteRow(i + 2);
+  // no duplicates: a new final replaces the previous final; an evaluator's evaluation for a period replaces their earlier one for that period
+  if (sh.getLastRow() > 1) {
+    const v = sh.getRange(2,1,sh.getLastRow()-1,6).getValues();
+    for (let i = v.length - 1; i >= 0; i--) {
+      const same = String(v[i][4]) === String(d.device);
+      if (same && d.type === 'Final' && v[i][2] === 'Final') sh.deleteRow(i + 2);
+      else if (same && d.type !== 'Final' && v[i][2] !== 'Final' && String(v[i][1]) === viewer && String(v[i][5]) === String(d.period || '')) sh.deleteRow(i + 2);
+    }
   }
   sh.appendRow(row);
   logAccess(ss, viewer, (d.type === 'Final' ? 'Final evaluation: ' : 'Evaluation: ') + (d.resident || ''));
   return out({ok:true});
+}
+
+/* ---------- one resident = one person, across phones and Safari / home-screen copies ---------- */
+function mine(p) {
+  if (String(p.code) !== UNIT_CODE) return out({ok:false, error:'Wrong unit code'});
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), key = String(p.key || '');
+  if (!key) return out({ok:false, error:'Missing key'});
+  const raw = n => readSheet(ss, n).filter(r => String(r['Device']) === key).map(r => { try { return JSON.parse(r['Raw']); } catch (x) { return null; } }).filter(Boolean);
+  const del = readSheet(ss, 'Deleted').filter(r => String(r['Key']) === key).map(r => String(r['Entry ID']));
+  return out({ok:true, v:2, cases: raw('Cases'), att: raw('Attendance'), del: del});
+}
+
+function rememberDeleted(ss, key, ids) {
+  if (!ids.length) return;
+  let sh = ss.getSheetByName('Deleted');
+  if (!sh) { sh = ss.insertSheet('Deleted'); sh.appendRow(['Key','Entry ID','Deleted at']); sh.setFrozenRows(1); }
+  const have = new Set(readSheet(ss, 'Deleted').filter(r => String(r['Key']) === key).map(r => String(r['Entry ID'])));
+  const add = ids.map(String).filter(i => !have.has(i)).map(i => [key, i, new Date()]);
+  if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, 3).setNumberFormat('@').setValues(add);
+}
+
+function rekeyEvals(ss, from, to) {
+  const sh = ss.getSheetByName('Evaluations');
+  if (!sh || sh.getLastRow() < 2) return;
+  const rg = sh.getRange(2, 5, sh.getLastRow() - 1, 1), v = rg.getValues();
+  let ch = false;
+  v.forEach(r => { if (String(r[0]) === from) { r[0] = to; ch = true; } });
+  if (ch) rg.setValues(v);
 }
 
 function readSheet(ss, name) {
@@ -127,6 +160,12 @@ function doPost(e) {
     const dev = String(d.device || '');
     if (!dev) return out({ok:false, error:'Missing device id'});
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+    // merge older copies of this resident (old device ids, or an earlier name) into this one
+    (d.old || []).map(String).filter(o => o && o !== dev).forEach(o => {
+      ['Residents','Progress','Cases','Attendance'].forEach(n => { if (ss.getSheetByName(n)) replaceRows(ss, n, o, []); });
+      rekeyEvals(ss, o, dev);
+    });
+    rememberDeleted(ss, dev, d.del || []);
     replaceRows(ss, 'Residents',  dev, d.resident || []);
     replaceRows(ss, 'Progress',   dev, d.progress || []);
     replaceRows(ss, 'Cases',      dev, d.cases || []);
@@ -150,7 +189,12 @@ function replaceRows(ss, name, dev, rows) {
   const old = n > 0 ? sh.getRange(2,1,n,Math.max(W, sh.getLastColumn())).getValues().map(r => r.slice(0, W)) : [];
   // rows from older versions kept their device id in an earlier column: find it as the last non-empty cell
   const devOf = r => { for (let i = r.length - 1; i >= 0; i--) if (r[i] !== '') return String(r[i]); return ''; };
-  const keep = old.filter(r => devOf(r) !== dev && String(r[W-1]) !== dev);
+  const keep = old.filter(r => devOf(r) !== dev && String(r[W-1]) !== dev).map(r => {
+    // rows written before a column was added: move their device id into the Device column
+    let li = r.length - 1; while (li >= 0 && r[li] === '') li--;
+    if (li >= 0 && li !== W - 1) { r[W-1] = r[li]; r[li] = ''; }
+    return r;
+  });
   const fresh = rows.map(r => { const x = r.slice(0, W-1); while (x.length < W-1) x.push(''); x.push(dev); return x; });
   const all = keep.concat(fresh);
   // sort by resident, then date / year
