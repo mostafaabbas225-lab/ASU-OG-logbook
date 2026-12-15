@@ -543,7 +543,7 @@ $('#x_print').onclick=()=>{const s=sel(),me=D.me;const t=(h,rows)=>`<table><tr>$
 
 /* ---------- unit sync (Google Sheet via Apps Script) ---------- */
 // Built-in sync for each unit: every install reports to the unit sheet automatically.
-const UNIT_SYNC={5:{url:'',code:''}};
+const UNIT_SYNC={5:{url:'https://script.google.com/macros/s/AKfycbxOu0YbHoDdOQry0ZtuJuZXwhc08jCpl9_sojTkafdaJzTPtVbnmIu61GYukFQuwKW9dg/exec',code:'ASU5-logbook'}};
 const SY=()=>D.sync&&D.sync.url?D.sync:(UNIT_SYNC[D.me.unit]||{url:'',code:''});
 const PLAT=()=>{const u=navigator.userAgent;return(/iPhone|iPad|iPod/.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'iPhone/iPad':/Android/.test(u)?'Android':'Computer')+((matchMedia('(display-mode: standalone)').matches||navigator.standalone)?' (installed)':' (browser)')};
 let sTimer,syncing=false;
