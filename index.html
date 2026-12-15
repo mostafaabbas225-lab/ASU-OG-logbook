@@ -200,6 +200,24 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
   </div>
 </section>
 
+<!-- UNIT DASHBOARD (manager) -->
+<section class="view" id="v-unit">
+  <button class="btn alt" id="u_back" style="margin-top:0">← Back to profile</button>
+  <div class="card" id="u_login">
+    <h2>Unit manager dashboard</h2>
+    <p class="note">Shows every resident whose app has reported to the unit sheet. Needs internet.</p>
+    <label for="u_code">Manager code</label><input id="u_code" type="password" autocomplete="off">
+    <button class="btn" id="u_go">Open dashboard</button>
+    <div class="err" id="u_err"></div>
+  </div>
+  <div id="u_body" class="hide">
+    <div class="card"><div class="stat" id="u_stat"></div><p class="note" id="u_when" style="margin:10px 0 0"></p>
+      <button class="btn navy" id="u_ref">Refresh</button></div>
+    <div id="u_list"></div>
+  </div>
+  <div id="u_det" class="hide"></div>
+</section>
+
 <!-- PROFILE -->
 <section class="view" id="v-me">
   <div class="card welcome"><img src="logo.png" alt=""><p><b>Residency Training Program</b></p><p class="note">Obstetrics &amp; Gynecology Department · Faculty of Medicine, Ain Shams University</p></div>
@@ -224,6 +242,7 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
     <button class="btn" type="submit">Save</button>
   </form>
   <p class="note">Minimum requirements and units follow the Ain Shams Residency Training Program logbook.</p>
+  <button class="btn navy" id="m_unitdash">Unit manager dashboard</button>
 </section>
 </main>
 
@@ -344,7 +363,7 @@ const KEY='asuLogbook.v1';
 let D;
 try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!D||!Array.isArray(D.cases))D={cases:[],att:[],me:{yr:'1',unit:'5',mentor:UNITS[5],sups:''},lastBackup:0};
-if(!D.att)D.att=[];if(!D.devId)D.devId=uid0();if(!D.sync)D.sync={url:'',code:''};
+if(!D.att)D.att=[];if(!D.devId)D.devId=uid0();if(!D.sync)D.sync={url:'',code:''};if(!D.installed)D.installed=new Date().toISOString().slice(0,10);
 function uid0(){return Date.now().toString(36)+Math.random().toString(36).slice(2,9)}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('Could not save – storage full?',1)}};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -523,10 +542,14 @@ $('#x_print').onclick=()=>{const s=sel(),me=D.me;const t=(h,rows)=>`<table><tr>$
  $('#print').innerHTML=h;try{window.print()}catch(e){toast('Printing not available here',1)}};
 
 /* ---------- unit sync (Google Sheet via Apps Script) ---------- */
+// Built-in sync for each unit: every install reports to the unit sheet automatically.
+const UNIT_SYNC={5:{url:'',code:''}};
+const SY=()=>D.sync&&D.sync.url?D.sync:(UNIT_SYNC[D.me.unit]||{url:'',code:''});
+const PLAT=()=>{const u=navigator.userAgent;return(/iPhone|iPad|iPod/.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'iPhone/iPad':/Android/.test(u)?'Android':'Computer')+((matchMedia('(display-mode: standalone)').matches||navigator.standalone)?' (installed)':' (browser)')};
 let sTimer,syncing=false;
 function touch(){D.dirty=true;save();clearTimeout(sTimer);sTimer=setTimeout(()=>syncNow(false),4000)}
 function ago(t){if(!t)return'never';const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'}
-function syncStat(){const el=$('#s_stat');if(!el)return;if(!D.sync.url){el.textContent='Not set up. Add the sync link and unit code in Profile.';$('#s_now').classList.add('hide');return}
+function syncStat(){const el=$('#s_stat');if(!el)return;if(!SY().url){el.textContent='Not set up. Add the sync link and unit code in Profile.';$('#s_now').classList.add('hide');return}
  $('#s_now').classList.remove('hide');el.textContent=(syncing?'Syncing… ':'')+'Last synced: '+ago(D.lastSync)+(D.dirty?' · new entries waiting':' · up to date')+(D.syncErr?' · '+D.syncErr:'');el.style.color=D.syncErr?'var(--red)':''}
 function payload(){const me=D.me,nm=me.name||'(no name)',Y=y=>y==='AL'?'AL':'R'+y;
  const cases=D.cases.map(c=>[nm,me.unit||'',Y(c.yr),c.date,c.file||'',LOCN[c.loc]||'',c.dx||'',procName(c),ROLEN[c.role]||c.role,c.sup||'',c.com||'',c.ts?new Date(c.ts).toISOString():'',c.id]);
@@ -536,16 +559,45 @@ function payload(){const me=D.me,nm=me.name||'(no name)',Y=y=>y==='AL'?'AL':'R'+
  const pct=cp.length?Math.round(100*cp.reduce((a,p)=>a+p.done,0)/cp.reduce((a,p)=>a+p.total,0)):0;
  const behind=cp.filter(p=>p.done<p.total).sort((a,b)=>a.done/a.total-b.done/b.total).slice(0,3).map(p=>p.name+' '+p.done+'/'+p.total).join('; ');
  const last=D.cases.reduce((m,c)=>c.date>m?c.date:m,'');
- const res=[[nm,YRN[me.yr]||'',me.unit||'',me.mentor||'',new Date().toISOString().slice(0,16).replace('T',' '),D.cases.length,D.cases.filter(c=>c.yr===me.yr).length,pct,cp.filter(p=>p.done>=p.total).length+'/'+cp.length,behind,last,D.att.length]];
- return{code:D.sync.code,device:D.devId,resident:res,cases,att,progress:prog}}
-async function syncNow(manual){if(!D.sync.url||syncing)return;if(!navigator.onLine){if(manual)toast('No internet – will sync later',1);return}
+ const res=[[nm,YRN[me.yr]||'',me.unit||'',me.mentor||'',new Date().toISOString().slice(0,16).replace('T',' '),D.cases.length,D.cases.filter(c=>c.yr===me.yr).length,pct,cp.filter(p=>p.done>=p.total).length+'/'+cp.length,behind,last,D.att.length,D.installed||'',PLAT()]];
+ return{code:SY().code,device:D.devId,resident:res,cases,att,progress:prog}}
+async function syncNow(manual){if(!SY().url||syncing||D.mgr)return;if(!navigator.onLine){if(manual)toast('No internet – will sync later',1);return}
  syncing=true;syncStat();
- try{const r=await fetch(D.sync.url,{method:'POST',body:JSON.stringify(payload())});const j=await r.json();
+ try{const r=await fetch(SY().url,{method:'POST',body:JSON.stringify(payload())});const j=await r.json();
   if(!j.ok)throw new Error(j.error||'Sync refused');D.lastSync=Date.now();D.dirty=false;D.syncErr='';save();if(manual)toast('Synced with unit sheet ✓')}
  catch(e){D.syncErr=String(e.message||e).slice(0,80);save();if(manual)toast('Sync failed: '+D.syncErr,1)}
  syncing=false;syncStat()}
 $('#s_now').onclick=()=>syncNow(true);
 addEventListener('online',()=>{if(D.dirty)syncNow(false)});
+
+/* ---------- unit manager dashboard ---------- */
+let UD=null;
+async function uFetch(q){const u=SY().url;if(!u)throw new Error('Unit sync link is not set');const r=await fetch(u+(u.includes('?')?'&':'?')+q);const j=await r.json();if(!j.ok)throw new Error(j.error||'Refused');return j}
+const daysAgo=s=>{if(!s)return 1e9;const d=new Date(String(s).replace(' ','T'));return isNaN(d)?1e9:(Date.now()-d)/864e5};
+const agoD=s=>{const d=daysAgo(s);return d>1e8?'never':d<1?'today':d<2?'yesterday':Math.floor(d)+' days ago'};
+async function uLoad(){$('#u_err').textContent='';const code=$('#u_code').value.trim()||D.mgr||'';if(!code){$('#u_err').textContent='Enter the manager code';return}
+ $('#u_go').textContent='Loading…';try{UD=await uFetch('mgr='+encodeURIComponent(code)+'&action=summary');D.mgr=code;save();uRender()}catch(e){$('#u_err').textContent=String(e.message||e)}$('#u_go').textContent='Open dashboard'}
+function uRender(){const R=UD.residents||[];$('#u_login').classList.add('hide');$('#u_det').classList.add('hide');$('#u_body').classList.remove('hide');
+ const act=R.filter(r=>daysAgo(r['Last sync'])<=7).length,tot=R.reduce((a,r)=>a+(+r['Total cases']||0),0);
+ $('#u_stat').innerHTML=`<div><b>${R.length}</b><span>residents</span></div><div><b>${act}</b><span>active ≤7 days</span></div><div><b>${tot}</b><span>cases logged</span></div>`;
+ $('#u_when').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+' · tap a resident for details';
+ const g=['1','2','3','AL'],gn=r=>String(r['Grade']||'');
+ $('#u_list').innerHTML=R.slice().sort((a,b)=>gn(a).localeCompare(gn(b))||String(a['Resident']).localeCompare(String(b['Resident']))).map((r,i)=>{const pc=+r['Current-year progress %']||0,d=daysAgo(r['Last sync']);
+  return`<button class="rec" data-dev="${esc(r['Device'])}" style="border-inline-start-color:${d>14?'var(--red)':d>7?'var(--warn)':'var(--ok)'}"><span class="r">${esc(r['Total cases'])} case${+r['Total cases']===1?'':'s'}</span><b>${esc(r['Resident'])}</b><small>${esc(r['Grade'])} · Unit ${esc(r['Unit'])} · last active ${agoD(r['Last sync'])}</small>
+  <div class="bar"><i class="${pc>=100?'done':''}" style="width:${Math.min(pc,100)}%"></i></div><small>${pc}% of current-year minimum · targets met ${esc(r['Targets met'])}${r['Platform']?' · '+esc(r['Platform']):''}</small>${r['Most behind on']?`<small>Behind: ${esc(r['Most behind on'])}</small>`:''}</button>`}).join('')||'<p class="note">No resident has reported yet.</p>'}
+async function uDetail(dev){const r=(UD.residents||[]).find(x=>String(x['Device'])===dev);if(!r)return;$('#u_body').classList.add('hide');const el=$('#u_det');el.classList.remove('hide');
+ el.innerHTML=`<div class="card"><h2>${esc(r['Resident'])}</h2><p class="note" style="margin:0">${esc(r['Grade'])} · Mentor: ${esc(r['Mentor'])}<br>Installed ${esc(r['Installed']||'–')} · last active ${agoD(r['Last sync'])} · last case ${esc(r['Last case date']||'–')}<br>${esc(r['Total cases'])} cases · ${esc(r['Attendance entries'])} attendance</p></div><div class="card" id="ud_prog"><p class="note">Loading…</p></div><div class="card" id="ud_cases"></div><button class="btn alt" id="ud_back">← All residents</button>`;
+ $('#ud_back').onclick=uRender;scrollTo(0,0);
+ try{const j=await uFetch('mgr='+encodeURIComponent(D.mgr)+'&action=resident&device='+encodeURIComponent(dev));
+  const yr=String(r['Grade']).match(/(\d)(st|nd|rd)/);const y=yr?'R'+yr[1]:'R3';
+  const ord=n=>{const k=REQ.findIndex(q=>String(n).startsWith(q[0]));return k<0?99:k};const P=(j.progress||[]).filter(p=>p['Year']===y).sort((a,b)=>ord(a['Requirement'])-ord(b['Requirement']));
+  $('#ud_prog').innerHTML=`<h2>Progress · ${esc(y)}</h2>`+(P.map(p=>{const t=+p['Required']||1,d=+p['Credited']||0;return`<div class="prog"><div class="t"><span>${esc(p['Requirement'])}</span><span class="n">${d} / ${t}</span></div><div class="bar"><i class="${d>=t?'done':''}" style="width:${Math.round(100*Math.min(d,t)/t)}%"></i></div>${p['Breakdown by role']?`<div class="p">${esc(p['Breakdown by role'])}</div>`:''}</div>`}).join('')||'<p class="note">No progress data.</p>');
+  const C=(j.cases||[]).slice().sort((a,b)=>String(b['Date']).localeCompare(String(a['Date'])));
+  $('#ud_cases').innerHTML=`<h2>Cases (${C.length})</h2>`+C.slice(0,150).map(c=>`<div class="prog"><div class="t"><span>${esc(c['Procedure'])}</span><span class="n">${esc(String(c['Role']).split(' (')[0])}</span></div><div class="p">${esc(fmt(String(c['Date'])))} · ${esc(c['Place'])} · #${esc(c['File no.'])}<br>${esc(c['Diagnosis'])}${c['Supervisor']?' · '+esc(c['Supervisor']):''}</div></div>`).join('')+(C.length>150?'<p class="note">Showing latest 150 – full list in the Google Sheet.</p>':'')}
+ catch(e){$('#ud_prog').innerHTML=`<p class="err">${esc(e.message||e)}</p>`}}
+$('#m_unitdash').onclick=()=>{go('unit');if(D.mgr){$('#u_code').value=D.mgr;uLoad()}};
+$('#u_back').onclick=()=>go('me');$('#u_go').onclick=uLoad;$('#u_ref').onclick=uLoad;
+$('#u_list').addEventListener('click',e=>{const b=e.target.closest('[data-dev]');if(b)uDetail(b.dataset.dev)});
 
 /* ---------- profile ---------- */
 function loadMe(){const m=D.me;$('#staffList').innerHTML=staffOf(m.unit||'5').flatMap(g=>g[1]).map(n=>`<option value="${esc(n)}">`).join('');$('#m_name').value=m.name||'';$('#m_yr').value=m.yr||'1';$('#m_unit').value=m.unit||'5';$('#m_mentor').value=m.mentor||'';$('#m_start').value=m.start||'';$('#m_grad').value=m.grad||'';$('#m_sups').value=m.sups||'';$('#m_surl').value=D.sync.url||'';$('#m_scode').value=D.sync.code||''}
@@ -555,7 +607,7 @@ $('#fMe').addEventListener('submit',e=>{e.preventDefault();Object.assign(D.me,{n
 /* ---------- start ---------- */
 {const q=new URLSearchParams(location.search);if(q.get('sync')){D.sync={url:q.get('sync'),code:q.get('code')||''};save();try{history.replaceState(null,'',location.pathname)}catch(e){}}}
 header();resetCase();resetAtt();
-if(D.dirty||(D.sync.url&&Date.now()-(D.lastSync||0)>864e5))setTimeout(()=>syncNow(false),2500);
+if(D.me.name&&(D.dirty||(SY().url&&Date.now()-(D.lastSync||0)>6*36e5)))setTimeout(()=>syncNow(false),2500);
 if(!D.me.name){go('me');toast('Start by entering your data')}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
