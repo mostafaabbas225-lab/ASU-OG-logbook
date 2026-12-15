@@ -609,7 +609,8 @@ $('#fMe').addEventListener('submit',e=>{e.preventDefault();Object.assign(D.me,{n
 header();resetCase();resetAtt();
 if(D.me.name&&(D.dirty||(SY().url&&Date.now()-(D.lastSync||0)>6*36e5)))setTimeout(()=>syncNow(false),2500);
 if(!D.me.name){go('me');toast('Start by entering your data')}
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+if('serviceWorker' in navigator){let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl)return;rl=true;if(!document.querySelector('form:focus-within'))location.reload()})}
 }
 </script>
 </body>
