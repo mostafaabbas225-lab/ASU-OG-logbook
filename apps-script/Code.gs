@@ -4,7 +4,8 @@
  * Change UNIT_CODE below to your own secret code and give it to your residents.
  */
 const UNIT_CODE = 'CHANGE-ME';          // residents' code (sending data)
-const MANAGER_CODE = 'CHANGE-ME-TOO';  // your private code (viewing the dashboard). Never share it.
+const MANAGER_CODE = 'CHANGE-ME-TOO';
+const MANAGER_NAME = 'L. Dr. Mostafa Mohamed Abbas Mohamed';   // how the unit manager appears on approvals  // your private code (viewing the dashboard). Never share it.
 
 const SHEETS = {
   'Residents':  {head:['Resident','Grade','Unit','Mentor','Last sync','Total cases','Cases (current year)','Current-year progress %','Targets met','Most behind on','Last case date','Attendance entries','Installed','Platform','Device'], text:false},
@@ -22,12 +23,12 @@ function doGet(e) {
   if (!viewer) return out({ok:false, error:'Wrong or inactive access code'});
   logAccess(ss, viewer, p.action === 'resident' ? 'Opened resident ' + (p.device || '') : 'Opened dashboard');
   const role = viewer === 'Unit manager' ? 'manager' : 'staff';
-  if (p.action === 'summary') return out({ok:true, viewer: viewer, role: role, residents: readSheet(ss, 'Residents'),
+  if (p.action === 'summary') return out({ok:true, viewer: viewer, role: role, me: displayName(viewer), pending: pendingFor(ss, viewer), residents: readSheet(ss, 'Residents'),
     evals: readSheet(ss, 'Evaluations').map(e => ({'Device': e['Device'], 'Type': e['Type'], 'Decision': e['Decision'], 'Saved at': e['Saved at']}))});
   if (p.action === 'resident') {
     const dev = String(p.device || '');
     const mine = r => String(r['Device']) === dev;
-    return out({ok:true, progress: readSheet(ss, 'Progress').filter(mine), cases: readSheet(ss, 'Cases').filter(mine), att: readSheet(ss, 'Attendance').filter(mine), evals: readSheet(ss, 'Evaluations').filter(mine)});
+    return out({ok:true, progress: readSheet(ss, 'Progress').filter(mine), cases: readSheet(ss, 'Cases').filter(mine), att: readSheet(ss, 'Attendance').filter(mine), evals: readSheet(ss, 'Evaluations').filter(mine), appr: apprList(ss, dev)});
   }
   return out({ok:false, error:'Unknown action'});
 }
@@ -122,7 +123,7 @@ function mine(p) {
   if (!key) return out({ok:false, error:'Missing key'});
   const raw = n => readSheet(ss, n).filter(r => String(r['Device']) === key).map(r => { try { return JSON.parse(r['Raw']); } catch (x) { return null; } }).filter(Boolean);
   const del = readSheet(ss, 'Deleted').filter(r => String(r['Key']) === key).map(r => String(r['Entry ID']));
-  return out({ok:true, v:2, cases: raw('Cases'), att: raw('Attendance'), del: del});
+  return out({ok:true, v:2, cases: raw('Cases'), att: raw('Attendance'), del: del, appr: apprList(ss, key)});
 }
 
 function rememberDeleted(ss, key, ids) {
@@ -143,6 +144,56 @@ function rekeyEvals(ss, from, to) {
   if (ch) rg.setValues(v);
 }
 
+/* ---------- approvals (replace the paper signature) ---------- */
+const APPR_HEAD = ['Entry ID','Key','Kind','Version','Approved by','Approved at','Resident','Entry'];
+const norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, ' ').trim();
+function displayName(viewer) { return viewer === 'Unit manager' ? MANAGER_NAME : viewer; }
+function verOf(raw) { try { const o = JSON.parse(raw || '{}'); return String(o.upd || o.ts || ''); } catch (x) { return ''; } }
+function apprMap(ss) { const m = {}; readSheet(ss, 'Approvals').forEach(a => m[String(a['Entry ID'])] = a); return m; }
+function apprList(ss, key) {
+  return readSheet(ss, 'Approvals').filter(a => String(a['Key']) === String(key))
+    .map(a => ({id: String(a['Entry ID']), ver: String(a['Version']), by: a['Approved by'], at: a['Approved at']}));
+}
+/** Entries where this staff member was named as supervisor / tutor and that are not yet approved in their current form. */
+function pendingFor(ss, viewer) {
+  const me = norm(displayName(viewer)), ap = apprMap(ss), out = [];
+  readSheet(ss, 'Cases').forEach(r => {
+    if (norm(r['Supervisor']) !== me) return;
+    const id = String(r['Entry ID']), v = verOf(r['Raw']);
+    if (ap[id] && String(ap[id]['Version']) === v) return;
+    out.push({id: id, key: String(r['Device']), kind: 'case', ver: v, resident: r['Resident'], date: String(r['Date']),
+      what: r['Procedure'] + ' · ' + String(r['Role']).split(' (')[0], detail: r['Place'] + ' · #' + r['File no.'] + ' · ' + r['Diagnosis']});
+  });
+  readSheet(ss, 'Attendance').forEach(r => {
+    if (norm(r['Tutor']) !== me) return;
+    const id = String(r['Entry ID']), v = verOf(r['Raw']);
+    if (ap[id] && String(ap[id]['Version']) === v) return;
+    out.push({id: id, key: String(r['Device']), kind: 'att', ver: v, resident: r['Resident'], date: String(r['Date']),
+      what: r['Activity'] + (r['Topic'] ? ': ' + r['Topic'] : ''), detail: ''});
+  });
+  return out.sort((a, b) => b.date.localeCompare(a.date));
+}
+function saveApprovals(d) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const viewer = whoIs(ss, String(d.mgr || ''));
+  if (!viewer) return out({ok:false, error:'Wrong or inactive access code'});
+  const by = displayName(viewer), items = (d.items || []).filter(i => i && i.id);
+  if (!items.length) return out({ok:true, n:0});
+  let sh = ss.getSheetByName('Approvals');
+  if (!sh) sh = ss.insertSheet('Approvals');
+  sh.getRange(1,1,1,APPR_HEAD.length).setValues([APPR_HEAD]).setFontWeight('bold').setBackground('#13306b').setFontColor('#ffffff');
+  sh.setFrozenRows(1);
+  const ids = new Set(items.map(i => String(i.id)));
+  const n = sh.getLastRow() - 1;
+  const keep = n > 0 ? sh.getRange(2,1,n,APPR_HEAD.length).getValues().filter(r => !ids.has(String(r[0]))) : [];
+  const now = new Date();
+  const rows = keep.concat(items.map(i => [String(i.id), String(i.key || ''), i.kind || 'case', String(i.ver || ''), by, now, i.resident || '', i.summary || '']));
+  if (n > 0) sh.getRange(2,1,n,APPR_HEAD.length).clearContent();
+  sh.getRange(2,1,rows.length,APPR_HEAD.length).setNumberFormat('@').setValues(rows.map(r => r.map(x => x instanceof Date ? Utilities.formatDate(x, 'Africa/Cairo', 'yyyy-MM-dd HH:mm') : String(x))));
+  logAccess(ss, by, 'Approved ' + items.length + ' entr' + (items.length === 1 ? 'y' : 'ies') + (items[0].resident ? ' for ' + items[0].resident : ''));
+  return out({ok:true, n: items.length, by: by});
+}
+
 function readSheet(ss, name) {
   const sh = ss.getSheetByName(name);
   if (!sh || sh.getLastRow() < 2) return [];
@@ -156,6 +207,7 @@ function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents);
     if (d.action === 'eval') return saveEval(d);
+    if (d.action === 'approve') return saveApprovals(d);
     if (String(d.code) !== UNIT_CODE) return out({ok:false, error:'Wrong unit code'});
     const dev = String(d.device || '');
     if (!dev) return out({ok:false, error:'Missing device id'});

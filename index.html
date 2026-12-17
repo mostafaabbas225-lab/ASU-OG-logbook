@@ -89,6 +89,8 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
 .welcome img{width:150px;filter:drop-shadow(0 10px 12px rgba(10,29,69,.35));animation:float 5s ease-in-out infinite}
 .welcome p{margin:6px 0 0}
 .sc{display:flex;gap:6px;margin:6px 0 2px}.sc button{flex:1 1 0;min-width:0;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--field);font:700 15px inherit;font-family:inherit;color:var(--ink);box-shadow:0 1px 0 light-dark(#fff,#24305a)}.sc button.na{flex:1.4;font-size:12px}.sc button.on{color:#fff;background:linear-gradient(180deg,#2a52a3,var(--navy2));border-color:var(--navy2)}.sc button.na.on{background:linear-gradient(180deg,#8a93a8,#5b6580)}.sc.all{align-items:center;margin-bottom:8px}.sc.all .note{flex:1.4;font-size:12px;margin:0}.sc.all button{min-height:34px;background:var(--brand2)}.evi{padding:9px 0;border-bottom:1px solid var(--line)}.evl{font-weight:600;font-size:14.5px}
+.rec small.ok{color:var(--ok);font-weight:700}.rec small.pend{color:var(--warn);font-weight:600}.rec .ed{display:block;text-align:end;font-size:13px;font-weight:700;color:light-dark(var(--navy),#9fb6ff);margin-top:2px}
+.apb{min-height:38px!important;padding:6px 12px!important;margin-top:8px!important;font-size:14px!important}
 #print{display:none}
 @media print{body>*:not(#print){display:none!important}#print{display:block;color:#000;font:11pt Arial,sans-serif}#print table{border-collapse:collapse;width:100%;margin:6px 0 16px;font-size:9pt}#print td,#print th{border:1px solid #999;padding:3px 5px;text-align:left;vertical-align:top}#print th{background:#e6ebf5}#print h1{font-size:16pt;margin:0;color:#13306b}#print h2{font-size:12pt;margin:14px 0 4px;page-break-after:avoid;color:#13306b}#print .ph{display:flex;align-items:center;gap:14px;border-bottom:3px solid #c8102e;padding-bottom:8px;margin-bottom:8px}#print .ph img{width:70px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -143,6 +145,7 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
     <button class="btn danger hide" type="button" id="a_del">Delete this entry</button>
   </form>
   <p class="note" id="todayNote"></p>
+  <div id="recent"></div>
 </section>
 
 <!-- RECORDS -->
@@ -415,7 +418,7 @@ bindOther('#c_proc','#c_proc_o');bindOther('#c_sup','#c_sup_o');bindOther('#a_tu
 
 function resetCase(keep){const k=keep||{};editId=null;$('#caseTitle').textContent='New case';$('#c_save').textContent='Save case';['#c_cancel','#c_del'].forEach(s=>$(s).classList.add('hide'));
  $('#c_date').value=k.date||today();$('#c_yr').value=k.yr||D.me.yr||'1';$('#c_file').value='';$('#c_name').value='';$('#c_com').value='';$('#c_role').value='';$('#c_loc').value=k.loc||'';$('#c_proc_o').value='';fillLoc('', '');fillSup('#c_sup','#c_sup_o',k.sup||'');$('#c_err').textContent='';todayNote()}
-function editCase(id){const c=D.cases.find(x=>x.id===id);if(!c)return;go('add');$('#kindSeg button[data-k=case]').click();editId=id;$('#caseTitle').textContent='Edit case';$('#c_save').textContent='Update case';['#c_cancel','#c_del'].forEach(s=>$(s).classList.remove('hide'));
+function editCase(id){const c=D.cases.find(x=>x.id===id);if(!c)return;go('add');$('#kindSeg button[data-k=case]').click();editId=id;$('#caseTitle').textContent='Edit case';$('#c_save').textContent='Update case';$('#c_err').textContent=apprOf(c)?'This case is approved. Saving changes will send it for approval again.':'';['#c_cancel','#c_del'].forEach(s=>$(s).classList.remove('hide'));
  $('#c_date').value=c.date;$('#c_yr').value=c.yr;$('#c_file').value=c.file||'';$('#c_name').value=c.name||'';$('#c_loc').value=c.loc;fillLoc(c.dx,c.proc);if(c.proc==='other'){$('#c_proc_o').value=c.procO||'';$('#c_proc_o').classList.remove('hide')}$('#c_role').value=c.role;fillSup('#c_sup','#c_sup_o',c.sup);$('#c_com').value=c.com||''}
 $('#fCase').addEventListener('submit',e=>{e.preventDefault();
  const c={date:$('#c_date').value,yr:$('#c_yr').value,file:$('#c_file').value.trim(),name:$('#c_name').value.trim(),loc:$('#c_loc').value,dx:$('#c_dx').value.trim(),proc:$('#c_proc').value,procO:$('#c_proc').value==='other'?$('#c_proc_o').value.trim():'',role:$('#c_role').value,sup:pickVal('#c_sup','#c_sup_o'),com:$('#c_com').value.trim()};
@@ -431,14 +434,22 @@ function resetAtt(keep){editAtt=null;$('#attTitle').textContent='New attendance'
 function editA(id){const a=D.att.find(x=>x.id===id);if(!a)return;go('add');$('#kindSeg button[data-k=att]').click();editAtt=id;$('#attTitle').textContent='Edit attendance';['#a_cancel','#a_del'].forEach(s=>$(s).classList.remove('hide'));$('#a_date').value=a.date;$('#a_yr').value=a.yr;$('#a_type').value=a.type;$('#a_title').value=a.title||'';fillSup('#a_tut','#a_tut_o',a.tut)}
 $('#fAtt').addEventListener('submit',e=>{e.preventDefault();const a={date:$('#a_date').value,yr:$('#a_yr').value,type:$('#a_type').value,title:$('#a_title').value.trim(),tut:pickVal('#a_tut','#a_tut_o')};
  if(!a.date||!a.type){$('#a_err').textContent='Please choose the date and activity';return}
- if(editAtt){Object.assign(D.att.find(x=>x.id===editAtt),a);touch();toast('Updated');resetAtt();go('rec');return}
+ if(editAtt){Object.assign(D.att.find(x=>x.id===editAtt),a,{upd:Date.now()});touch();toast('Updated');resetAtt();go('rec');return}
  a.id=uid();a.ts=Date.now();D.att.push(a);touch();toast('Saved ✓');resetAtt({date:a.date,type:a.type});todayNote()});
 $('#a_cancel').onclick=()=>{resetAtt();go('rec')};
 $('#a_del').onclick=()=>ask('Delete this attendance entry?',()=>{D.del=uniq([...(D.del||[]),editAtt]);D.att=D.att.filter(x=>x.id!==editAtt);touch();toast('Deleted');resetAtt();go('rec')});
-function todayNote(){const t=today();const n=D.cases.filter(c=>c.date===t).length,a=D.att.filter(c=>c.date===t).length;$('#todayNote').textContent=`Today: ${n} case${n===1?'':'s'}, ${a} attendance · Total: ${D.cases.length} cases`}
+function todayNote(){try{renderRecent()}catch(e){}const t=today();const n=D.cases.filter(c=>c.date===t).length,a=D.att.filter(c=>c.date===t).length;$('#todayNote').textContent=`Today: ${n} case${n===1?'':'s'}, ${a} attendance · Total: ${D.cases.length} cases`}
 
 /* ---------- records ---------- */
 const procName=c=>c.proc==='other'?(c.procO||'Other'):(P[c.proc]?P[c.proc][1]:c.proc);
+const ver=x=>String(x.upd||x.ts||'');
+const apprOf=x=>{const a=(D.appr||{})[x.id];return a&&String(a.ver)===ver(x)?a:null};
+const stTag=x=>{const a=apprOf(x);return a?`<small class="ok">✓ Approved · ${esc(a.by)}</small>`:`<small class="pend">Awaiting approval${(x.sup||x.tut)?' · '+esc(x.sup||x.tut):''}</small>`};
+function recHTML(items){return items.map(i=>i.k==='c'
+  ?`<button class="rec" data-c="${esc(i.c.id)}"><span class="r">${esc(i.c.role)}</span><b>${esc(procName(i.c))}</b><small>${esc(i.c.dx)}</small><small>${fmt(i.c.date)} · ${esc(LOCN[i.c.loc]||'')}${i.c.file?' · #'+esc(i.c.file):''}${i.c.name?' · '+esc(i.c.name):''}</small>${stTag(i.c)}<span class="ed">Edit ›</span></button>`
+  :`<button class="rec" data-a="${esc(i.c.id)}"><span class="r">ATT</span><b>${esc(ATTN[i.c.type]||'')}${i.c.title?': '+esc(i.c.title):''}</b><small>${fmt(i.c.date)}${i.c.tut?' · '+esc(i.c.tut):''}</small>${stTag(i.c)}<span class="ed">Edit ›</span></button>`).join('')}
+function renderRecent(){const it=[...D.cases.map(c=>({k:'c',c,ts:c.upd||c.ts||0})),...D.att.map(a=>({k:'a',c:a,ts:a.upd||a.ts||0}))].sort((a,b)=>b.ts-a.ts).slice(0,5);
+ $('#recent').innerHTML=it.length?'<h2 style="margin:18px 0 8px">Latest entries · tap to edit</h2>'+recHTML(it):''}
 $('#r_loc').innerHTML=opts([['','All cases & attendance'],...LOCS.map(l=>[l[0],l[1]]),['ATT','Attendance only']]);
 $('#r_yr').innerHTML=opts([['','All years'],...YEARS]);
 let shown=60;
@@ -448,13 +459,12 @@ function renderRec(reset){if(reset)shown=60;const L=$('#r_loc').value,Y=$('#r_yr
  if(!L||L==='ATT')items=items.concat(D.att.filter(a=>!Y||a.yr===Y).map(a=>({k:'a',d:a.date,ts:a.ts,c:a,txt:[a.title,a.tut,ATTN[a.type]].join(' ').toLowerCase()})));
  if(q)items=items.filter(i=>i.txt.includes(q));
  items.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:(b.ts||0)-(a.ts||0));
- $('#r_count').textContent=items.length+' entr'+(items.length===1?'y':'ies')+' · tap one to edit';
- $('#r_list').innerHTML=items.slice(0,shown).map(i=>i.k==='c'
-  ?`<button class="rec" data-c="${esc(i.c.id)}"><span class="r">${esc(i.c.role)}</span><b>${esc(procName(i.c))}</b><small>${esc(i.c.dx)}</small><small>${fmt(i.c.date)} · ${esc(LOCN[i.c.loc]||'')}${i.c.file?' · #'+esc(i.c.file):''}${i.c.name?' · '+esc(i.c.name):''}</small></button>`
-  :`<button class="rec" data-a="${esc(i.c.id)}"><span class="r">ATT</span><b>${esc(ATTN[i.c.type]||'')}${i.c.title?': '+esc(i.c.title):''}</b><small>${fmt(i.c.date)}${i.c.tut?' · '+esc(i.c.tut):''}</small></button>`).join('')||'<p class="note">No entries yet.</p>';
+ $('#r_count').textContent=items.length+' entr'+(items.length===1?'y':'ies')+' · tap one to edit · '+items.filter(i=>apprOf(i.c)).length+' approved';
+ $('#r_list').innerHTML=recHTML(items.slice(0,shown))||'<p class="note">No entries yet.</p>';
  $('#r_more').classList.toggle('hide',items.length<=shown)}
 ['#r_loc','#r_yr'].forEach(s=>$(s).addEventListener('change',()=>renderRec(true)));$('#r_q').addEventListener('input',()=>renderRec(true));
 $('#r_more').onclick=()=>{shown+=60;renderRec()};
+$('#recent').addEventListener('click',e=>{const b=e.target.closest('.rec');if(!b)return;b.dataset.c?editCase(b.dataset.c):editA(b.dataset.a)});
 $('#r_list').addEventListener('click',e=>{const b=e.target.closest('.rec');if(!b)return;b.dataset.c?editCase(b.dataset.c):editA(b.dataset.a)});
 
 /* ---------- progress ---------- */
@@ -520,12 +530,13 @@ function buildWorkbook(){const s=sel(),me=D.me,sh=[];
  sh.push({name:'Resident data',xml:sheet(['Item','Value'],[['Name',me.name||''],['Current grade',YRN[me.yr]||''],['Unit',me.unit?'Unit '+me.unit:''],['Mentor',me.mentor||''],['Graduated',me.grad||''],['Began program on',fmt(me.start)],['Report period',s.r.label],['From',fmt(s.r.from)],['To',fmt(s.r.to)],['Cases in report',s.cases.length],['Attendance entries in report',s.att.length],['Extracted on',fmt(today())]],[28,50],[['Ain Shams University Maternity Hospital – Residency Training Program Logbook']])});
  const pr=[];for(const y of['1','2','3']){for(const p of progress(y,D.cases,D.att))pr.push([YRN[y],p.name+(p.opt?' (optional)':''),p.total,p.done,Math.max(p.total-p.done,0),p.raw,p.parts])}
  sh.push({name:'Progress',xml:sheet(['Year','Requirement','Required','Credited','Remaining','All entries','Breakdown by role'],pr,[20,34,10,10,11,11,60],pre('Minimum requirements – progress (all entries to date)'))});
- const H=['#','Date','Year','File no.','Patient name','Diagnosis / indication','Procedure','Role','Supervisor','Comments'],W=[5,11,8,11,22,30,30,22,22,30];
- const r=c=>[c.date&&fmt(c.date),c.yr==='AL'?'AL':'R'+c.yr,c.file||'',c.name||'',c.dx||'',procName(c),ROLEN[c.role]||c.role,c.sup||'',c.com||''];
+ const H=['#','Date','Year','File no.','Patient name','Diagnosis / indication','Procedure','Role','Supervisor','Comments','Approved by','Approved on'],W=[5,11,8,11,22,30,30,22,22,30,26,16];
+ const AB=x=>{const a=apprOf(x);return a?[a.by,String(a.at).slice(0,16)]:['Not yet approved','']};
+ const r=c=>[c.date&&fmt(c.date),c.yr==='AL'?'AL':'R'+c.yr,c.file||'',c.name||'',c.dx||'',procName(c),ROLEN[c.role]||c.role,c.sup||'',c.com||'',...AB(c)];
  for(const n of SHEETS){const rows=s.cases.filter(c=>sheetOf(c)===n).map((c,i)=>[i+1,...r(c)]);sh.push({name:n,xml:sheet(H,rows,W,pre(n+' – '+rows.length+' entries'))})}
- const sk=[];for(const p of PROCS){const list=s.cases.filter(c=>c.proc===p[0]);list.forEach((c,i)=>sk.push([p[0]==='other'?procName(c):p[1],i+1,fmt(c.date),c.file||'',c.dx||'',c.role,LOCN[c.loc]||'',c.com||'','','']))}
- sh.push({name:'Skills logbook',xml:sheet(['Skill','#','Date','Hosp. no.','Diagnosis','Role','Place','Comments','Obs. sign.','Mentor sign.'],sk,[30,5,11,11,30,6,22,26,12,12],pre('Skills logbook (role key: O Observer, AS Assistant, A Assisted, S Supervised, D Dependable/Surgeon, AJ Assisting junior)'))});
- for(const n of uniq(ATT.map(a=>a[2]))){const types=ATT.filter(a=>a[2]===n).map(a=>a[0]);const rows=s.att.filter(a=>types.includes(a.type)).map((a,i)=>[i+1,fmt(a.date),(types.length>1?ATTN[a.type]+': ':'')+(a.title||''),a.tut||'','','']);sh.push({name:n,xml:sheet(['Serial','Date',n.replace(/s$/,'').replace('Lectures & workshop','Lecture or workshop'),'Tutor','Tutor sign.','Mentor sign.'],rows,[7,11,40,24,12,12],pre(n+' attendance – '+rows.length))})}
+ const sk=[];for(const p of PROCS){const list=s.cases.filter(c=>c.proc===p[0]);list.forEach((c,i)=>sk.push([p[0]==='other'?procName(c):p[1],i+1,fmt(c.date),c.file||'',c.dx||'',c.role,LOCN[c.loc]||'',c.com||'',...AB(c)]))}
+ sh.push({name:'Skills logbook',xml:sheet(['Skill','#','Date','Hosp. no.','Diagnosis','Role','Place','Comments','Approved by','Approved on'],sk,[30,5,11,11,30,6,22,26,26,16],pre('Skills logbook (role key: O Observer, AS Assistant, A Assisted, S Supervised, D Dependable/Surgeon, AJ Assisting junior)'))});
+ for(const n of uniq(ATT.map(a=>a[2]))){const types=ATT.filter(a=>a[2]===n).map(a=>a[0]);const rows=s.att.filter(a=>types.includes(a.type)).map((a,i)=>[i+1,fmt(a.date),(types.length>1?ATTN[a.type]+': ':'')+(a.title||''),a.tut||'',...AB(a)]);sh.push({name:n,xml:sheet(['Serial','Date',n.replace(/s$/,'').replace('Lectures & workshop','Lecture or workshop'),'Tutor','Approved by','Approved on'],rows,[7,11,40,24,26,16],pre(n+' attendance – '+rows.length))})}
  sh.push({name:'All cases',xml:sheet(['#','Date','Year','File no.','Patient name','Place','Diagnosis / indication','Procedure','Role','Supervisor','Comments'],s.cases.map((c,i)=>[i+1,fmt(c.date),c.yr==='AL'?'AL':'R'+c.yr,c.file||'',c.name||'',LOCN[c.loc]||'',c.dx||'',procName(c),ROLEN[c.role]||c.role,c.sup||'',c.com||'']),[5,11,8,11,22,24,30,30,22,22,30],pre('All cases'))});
  return xlsx(sh)}
 async function deliver(blob,name){const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -571,7 +582,7 @@ const pkey=()=>(D.me.unit||'5')+'|'+String(D.me.name||'').toLowerCase().replace(
 async function pullMine(){V2=false;if(!D.me.name)return;const k=pkey();
  const u=SY().url+'?action=mine&code='+encodeURIComponent(SY().code)+'&key='+encodeURIComponent(k);
  const j=await fetch(u).then(r=>r.json());if(!j.ok||!j.v)return;   // older sheet script: keep the old behaviour
- V2=true;const del=new Set([...(D.del||[]),...(j.del||[])]);D.del=[...del];
+ V2=true;D.appr={};(j.appr||[]).forEach(a=>D.appr[a.id]=a);const del=new Set([...(D.del||[]),...(j.del||[])]);D.del=[...del];
  const have=new Set(D.cases.map(c=>c.id)),haveA=new Set(D.att.map(a=>a.id));let n=0;
  (j.cases||[]).forEach(c=>{if(c&&c.id&&!have.has(c.id)&&!del.has(c.id)){D.cases.push(c);n++}});
  (j.att||[]).forEach(a=>{if(a&&a.id&&!haveA.has(a.id)&&!del.has(a.id)){D.att.push(a);n++}});
@@ -606,25 +617,44 @@ function uRender(){const R0=UD.residents||[],G={};R0.forEach(r=>{const k=(r['Uni
  $('#u_stat').innerHTML=`<div><b>${R.length}</b><span>residents</span></div><div><b>${act}</b><span>active ≤7 days</span></div><div><b>${tot}</b><span>cases logged</span></div>`;
  $('#u_when').textContent=(UD.viewer?'Signed in as '+UD.viewer+' · ':'')+'Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+' · tap a resident for details';
  const g=['1','2','3','AL'],gn=r=>String(r['Grade']||'');
- $('#u_list').innerHTML=R.slice().sort((a,b)=>gn(a).localeCompare(gn(b))||String(a['Resident']).localeCompare(String(b['Resident']))).map((r,i)=>{const pc=+r['Current-year progress %']||0,d=daysAgo(r['Last sync']);
+ const PD=UD.pending||[];
+ const pend=`<div class="card" id="u_pend" style="border-inline-start:5px solid var(--warn)"><h2>Waiting for your approval (${PD.length})</h2>${PD.length?`<p class="note" style="margin:0">Entries where you were recorded as supervisor or tutor.</p><button class="btn apb" id="ap_all">Approve all ${PD.length}</button>`+PD.slice(0,60).map((x,i)=>`<div class="prog"><div class="t"><span>${esc(x.what)}</span><span class="n">${esc(fmt(String(x.date).slice(0,10)))}</span></div><div class="p">${esc(x.resident)}${x.detail?' · '+esc(x.detail):''}</div><button class="btn alt apb" data-pi="${i}">Approve</button></div>`).join(''):'<p class="note" style="margin:0">Nothing waiting. Entries naming you as supervisor or tutor will appear here.</p>'}</div>`;
+ $('#u_list').innerHTML=pend+R.slice().sort((a,b)=>gn(a).localeCompare(gn(b))||String(a['Resident']).localeCompare(String(b['Resident']))).map((r,i)=>{const pc=+r['Current-year progress %']||0,d=daysAgo(r['Last sync']);
   return`<button class="rec" data-dev="${esc(r['Device'])}" style="border-inline-start-color:${d>14?'var(--red)':d>7?'var(--warn)':'var(--ok)'}"><span class="r">${esc(r['Total cases'])} case${+r['Total cases']===1?'':'s'}</span><b>${esc(r['Resident'])}</b><small>${esc(r['Grade'])} · Unit ${esc(r['Unit'])} · last active ${agoD(r['Last sync'])}</small>
   <div class="bar"><i class="${pc>=100?'done':''}" style="width:${Math.min(pc,100)}%"></i></div><small>${pc}% of current-year minimum · targets met ${esc(r['Targets met'])}${r['Platform']?' · '+esc(r['Platform']):''}</small>${r['Most behind on']?`<small>Behind: ${esc(r['Most behind on'])}</small>`:''}${(()=>{const E=(UD.evals||[]).filter(e=>String(e['Device'])===String(r['Device']));const F=E.filter(e=>e['Type']==='Final').slice(-1)[0];return`<small>Evaluations: ${E.length-(E.filter(e=>e['Type']==='Final').length)}${F?' · Final: '+esc(F['Decision']):''}</small>`})()}</button>`}).join('')||'<p class="note">No resident has reported yet.</p>'}
+async function approve(items,btn){if(!items.length)return;if(btn){btn.disabled=true;btn.textContent='Approving…'}
+ try{const r=await fetch(SY().url,{method:'POST',body:JSON.stringify({action:'approve',mgr:D.mgr,items})});const j=await r.json();if(!j.ok)throw new Error(j.error||'Refused');
+  toast(j.n+' approved ✓');return true}catch(e){toast('Approval failed: '+(e.message||e),1);if(btn){btn.disabled=false;btn.textContent='Approve'}return false}}
+const rawVer=row=>{try{const o=JSON.parse(row['Raw']||'{}');return String(o.upd||o.ts||'')}catch(e){return''}};
 async function uDetail(dev){const r=(UD.residents||[]).find(x=>String(x['Device'])===dev);if(!r)return;$('#u_body').classList.add('hide');const el=$('#u_det');el.classList.remove('hide');
  el.innerHTML=`<div class="card"><h2>${esc(r['Resident'])}</h2><p class="note" style="margin:0">${esc(r['Grade'])} · Mentor: ${esc(r['Mentor'])}<br>Installed ${esc(r['Installed']||'–')} · last active ${agoD(r['Last sync'])} · last case ${esc(r['Last case date']||'–')}<br>${esc(r['Total cases'])} cases · ${esc(r['Attendance entries'])} attendance</p></div><div class="card" id="ud_eval"><p class="note">Loading…</p></div><div class="card" id="ud_prog"><p class="note">Loading…</p></div><div class="card" id="ud_cases"></div><button class="btn alt" id="ud_back">← All residents</button>`;
- $('#ud_back').onclick=uRender;scrollTo(0,0);
+ $('#ud_back').onclick=uLoad;scrollTo(0,0);
  try{const j=await uFetch('mgr='+encodeURIComponent(D.mgr)+'&action=resident&device='+encodeURIComponent(dev));
   renderEvals(r,dev,j.evals||[]);
   const yr=String(r['Grade']).match(/(\d)(st|nd|rd)/);const y=yr?'R'+yr[1]:'R3';
   const ord=n=>{const k=REQ.findIndex(q=>String(n).startsWith(q[0]));return k<0?99:k};const P=(j.progress||[]).filter(p=>p['Year']===y).sort((a,b)=>ord(a['Requirement'])-ord(b['Requirement']));
   $('#ud_prog').innerHTML=`<h2>Progress · ${esc(y)}</h2>`+(P.map(p=>{const t=+p['Required']||1,d=+p['Credited']||0;return`<div class="prog"><div class="t"><span>${esc(p['Requirement'])}</span><span class="n">${d} / ${t}</span></div><div class="bar"><i class="${d>=t?'done':''}" style="width:${Math.round(100*Math.min(d,t)/t)}%"></i></div>${p['Breakdown by role']?`<div class="p">${esc(p['Breakdown by role'])}</div>`:''}</div>`}).join('')||'<p class="note">No progress data.</p>');
   const C=(j.cases||[]).slice().sort((a,b)=>String(b['Date']).localeCompare(String(a['Date'])));
-  $('#ud_cases').innerHTML=`<h2>Cases (${C.length})</h2>`+C.slice(0,150).map(c=>`<div class="prog"><div class="t"><span>${esc(c['Procedure'])}</span><span class="n">${esc(String(c['Role']).split(' (')[0])}</span></div><div class="p">${esc(fmt(String(c['Date'])))} · ${esc(c['Place'])} · #${esc(c['File no.'])}<br>${esc(c['Diagnosis'])}${c['Supervisor']?' · '+esc(c['Supervisor']):''}</div></div>`).join('')+(C.length>150?'<p class="note">Showing latest 150 – full list in the Google Sheet.</p>':'')}
+  const AP={};(j.appr||[]).forEach(a=>AP[a.id]=a);
+  const A=(j.att||[]).slice().sort((a,b)=>String(b['Date']).localeCompare(String(a['Date'])));
+  const items=[...C.map(c=>({k:'case',row:c,id:String(c['Entry ID']),v:rawVer(c),date:String(c['Date']),t:c['Procedure'],n:String(c['Role']).split(' (')[0],p:`${c['Place']} · #${c['File no.']}<br>${c['Diagnosis']}${c['Supervisor']?' · '+c['Supervisor']:''}`})),
+   ...A.map(a=>({k:'att',row:a,id:String(a['Entry ID']),v:rawVer(a),date:String(a['Date']),t:a['Activity']+(a['Topic']?': '+a['Topic']:''),n:'ATT',p:a['Tutor']||''}))].sort((a,b)=>b.date.localeCompare(a.date));
+  const ok=x=>AP[x.id]&&String(AP[x.id].ver)===x.v,pend=items.filter(x=>!ok(x));
+  const it=x=>({id:x.id,key:dev,kind:x.k,ver:x.v,resident:r['Resident'],summary:x.t+' · '+x.date.slice(0,10)});
+  $('#ud_cases').innerHTML=`<h2>Cases & attendance (${items.length})</h2><p class="note" style="margin:0">${items.length-pend.length} approved · ${pend.length} awaiting approval</p>${pend.length?`<button class="btn apb" id="ud_apall">Approve all ${pend.length} pending</button>`:''}`+
+   items.slice(0,200).map((x,i)=>`<div class="prog"><div class="t"><span>${esc(x.t)}</span><span class="n">${esc(x.n)}</span></div><div class="p">${esc(fmt(x.date.slice(0,10)))} · ${x.p.split('<br>').map(esc).join('<br>')}</div>${ok(x)?`<small style="color:var(--ok);font-weight:700">✓ Approved · ${esc(AP[x.id].by)}</small>`:`<button class="btn alt apb" data-ai="${i}">Approve</button>`}</div>`).join('')+(items.length>200?'<p class="note">Showing latest 200 – full list in the Google Sheet.</p>':'');
+  $('#ud_cases').onclick=async e=>{const b=e.target.closest('[data-ai]'),all=e.target.closest('#ud_apall');
+   if(b){if(await approve([it(items[+b.dataset.ai])],b))uDetail(dev)}else if(all){if(await approve(pend.map(it),all))uDetail(dev)}}}
  catch(e){$('#ud_prog').innerHTML=`<p class="err">${esc(e.message||e)}</p>`}}
 $('#m_staff').onclick=()=>$('#m_unitdash').click();
 $('#u_out').onclick=()=>{delete D.mgr;save();UD=null;$('#u_code').value='';$('#u_body').classList.add('hide');$('#u_login').classList.remove('hide');header();toast('Signed out')};
 $('#m_unitdash').onclick=()=>{go('unit');if(D.mgr){$('#u_code').value=D.mgr;uLoad()}};
 $('#u_back').onclick=()=>go('me');$('#u_go').onclick=uLoad;$('#u_ref').onclick=uLoad;
-$('#u_list').addEventListener('click',e=>{const b=e.target.closest('[data-dev]');if(b)uDetail(b.dataset.dev)});
+$('#u_list').addEventListener('click',async e=>{const pb=e.target.closest('[data-pi]'),all=e.target.closest('#ap_all');
+ const P=UD.pending||[],it=x=>({id:x.id,key:x.key,kind:x.kind,ver:x.ver,resident:x.resident,summary:x.what+' · '+String(x.date).slice(0,10)});
+ if(pb){const x=P[+pb.dataset.pi];if(await approve([it(x)],pb)){P.splice(+pb.dataset.pi,1);uRender()}return}
+ if(all){if(await approve(P.map(it),all)){UD.pending=[];uRender()}return}
+ const b=e.target.closest('[data-dev]');if(b)uDetail(b.dataset.dev)});
 
 /* ---------- evaluations: Global Evaluation of the Resident (program form) ---------- */
 const EV=[
