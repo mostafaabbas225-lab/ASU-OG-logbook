@@ -67,7 +67,7 @@ function staffSheet(ss) {
 /** Returns the viewer's name for a valid code, or '' when the code is wrong or switched off. */
 function whoIs(ss, code) {
   if (!code) return '';
-  if (code === MANAGER_CODE && MANAGER_CODE !== 'CHANGE-ME-TOO') return 'Unit manager';
+  if (code.trim().toUpperCase() === String(MANAGER_CODE).trim().toUpperCase() && MANAGER_CODE !== 'CHANGE-ME-TOO') return 'Unit manager';
   const sh = staffSheet(ss);
   const n = sh.getLastRow() - 1;
   if (n < 1) return '';
