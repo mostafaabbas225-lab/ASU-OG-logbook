@@ -93,6 +93,7 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
 .apb{min-height:38px!important;padding:6px 12px!important;margin-top:8px!important;font-size:14px!important}
 .cmt{background:var(--brand2);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px;line-height:1.4}.cbox textarea{margin-top:8px}.rec small.cm{color:light-dark(var(--navy),#9fb6ff);font-weight:600}
 #nav button{position:relative}.bdg{position:absolute;top:4px;right:calc(50% - 22px);min-width:18px;height:18px;border-radius:9px;background:#c8102e;color:#fff;font-size:11px;font-weight:800;line-height:18px;padding:0 5px}
+details.rep{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--field)}details.rep summary{font-weight:700;cursor:pointer;color:light-dark(var(--navy),#dfe6ff)}
 #print{display:none}
 @media print{body>*:not(#print){display:none!important}#print{display:block;color:#000;font:11pt Arial,sans-serif}#print table{border-collapse:collapse;width:100%;margin:6px 0 16px;font-size:9pt}#print td,#print th{border:1px solid #999;padding:3px 5px;text-align:left;vertical-align:top}#print th{background:#e6ebf5}#print h1{font-size:16pt;margin:0;color:#13306b}#print h2{font-size:12pt;margin:14px 0 4px;page-break-after:avoid;color:#13306b}#print .ph{display:flex;align-items:center;gap:14px;border-bottom:3px solid #c8102e;padding-bottom:8px;margin-bottom:8px}#print .ph img{width:70px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -126,6 +127,13 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
     <label for="c_sup">Supervisor</label><select id="c_sup"></select>
     <input id="c_sup_o" class="hide" placeholder="Supervisor name" style="margin-top:6px">
     <label for="c_com">Comments (optional)</label><input id="c_com" placeholder="Complications, notes…">
+    <details id="c_repbox" class="rep"><summary>📄 Case report <span id="c_repst" class="note"></span></summary>
+      <p class="note" style="margin:6px 0">Write a short report of this case for your portfolio. Do not include the patient's name. Staff can read it and comment on it.</p>
+      <button type="button" class="btn alt apb" id="c_reptpl">Insert report template</button>
+      <textarea id="c_rep" rows="12" maxlength="8000" placeholder="Presentation, history, examination, investigations, diagnosis, management, outcome, learning points…" style="margin-top:8px;line-height:1.45;resize:vertical"></textarea>
+      <p class="note" id="c_repn" style="margin:4px 0 0"></p>
+      <button type="button" class="btn alt apb hide" id="c_repprint">Print / PDF this case report</button>
+    </details>
     <div class="err" id="c_err"></div>
     <button class="btn" type="submit" id="c_save">Save case</button>
     <button class="btn alt hide" type="button" id="c_cancel">Cancel edit</button>
@@ -420,16 +428,21 @@ function fillLoc(dx,proc){const L=$('#c_loc').value;const d=L?DX[L]:[];const has
 $('#c_loc').addEventListener('change',()=>fillLoc($('#c_dx').value,$('#c_proc').value));
 bindOther('#c_proc','#c_proc_o');bindOther('#c_sup','#c_sup_o');bindOther('#a_tut','#a_tut_o');
 
-function resetCase(keep){try{$('#c_comm').innerHTML=''}catch(e){}const k=keep||{};editId=null;$('#caseTitle').textContent='New case';$('#c_save').textContent='Save case';['#c_cancel','#c_del'].forEach(s=>$(s).classList.add('hide'));
+function resetCase(keep){try{$('#c_rep').value='';$('#c_repbox').open=false;$('#c_repprint').classList.add('hide');repUI()}catch(e){}try{$('#c_comm').innerHTML=''}catch(e){}const k=keep||{};editId=null;$('#caseTitle').textContent='New case';$('#c_save').textContent='Save case';['#c_cancel','#c_del'].forEach(s=>$(s).classList.add('hide'));
  $('#c_date').value=k.date||today();$('#c_yr').value=k.yr||D.me.yr||'1';$('#c_file').value='';$('#c_name').value='';$('#c_com').value='';$('#c_role').value='';$('#c_loc').value=k.loc||'';$('#c_proc_o').value='';fillLoc('', '');fillSup('#c_sup','#c_sup_o',k.sup||'');$('#c_err').textContent='';todayNote()}
 function editCase(id){const c=D.cases.find(x=>x.id===id);if(!c)return;go('add');$('#kindSeg button[data-k=case]').click();editId=id;$('#caseTitle').textContent='Edit case';$('#c_save').textContent='Update case';$('#c_comm').innerHTML=cmFull(c);$('#c_err').textContent=apprOf(c)?'This case is Approved. If you save changes it returns to Waiting approval.':'';['#c_cancel','#c_del'].forEach(s=>$(s).classList.remove('hide'));
- $('#c_date').value=c.date;$('#c_yr').value=c.yr;$('#c_file').value=c.file||'';$('#c_name').value=c.name||'';$('#c_loc').value=c.loc;fillLoc(c.dx,c.proc);if(c.proc==='other'){$('#c_proc_o').value=c.procO||'';$('#c_proc_o').classList.remove('hide')}$('#c_role').value=c.role;fillSup('#c_sup','#c_sup_o',c.sup);$('#c_com').value=c.com||''}
+ $('#c_date').value=c.date;$('#c_yr').value=c.yr;$('#c_file').value=c.file||'';$('#c_name').value=c.name||'';$('#c_loc').value=c.loc;fillLoc(c.dx,c.proc);if(c.proc==='other'){$('#c_proc_o').value=c.procO||'';$('#c_proc_o').classList.remove('hide')}$('#c_role').value=c.role;fillSup('#c_sup','#c_sup_o',c.sup);$('#c_com').value=c.com||'';$('#c_rep').value=c.report||'';repUI();$('#c_repbox').open=!!c.report;$('#c_repprint').classList.toggle('hide',!c.report)}
 $('#fCase').addEventListener('submit',e=>{e.preventDefault();
- const c={date:$('#c_date').value,yr:$('#c_yr').value,file:$('#c_file').value.trim(),name:$('#c_name').value.trim(),loc:$('#c_loc').value,dx:$('#c_dx').value.trim(),proc:$('#c_proc').value,procO:$('#c_proc').value==='other'?$('#c_proc_o').value.trim():'',role:$('#c_role').value,sup:pickVal('#c_sup','#c_sup_o'),com:$('#c_com').value.trim()};
+ const c={date:$('#c_date').value,yr:$('#c_yr').value,file:$('#c_file').value.trim(),name:$('#c_name').value.trim(),loc:$('#c_loc').value,dx:$('#c_dx').value.trim(),proc:$('#c_proc').value,procO:$('#c_proc').value==='other'?$('#c_proc_o').value.trim():'',role:$('#c_role').value,sup:pickVal('#c_sup','#c_sup_o'),com:$('#c_com').value.trim(),report:$('#c_rep').value.replace(/\s+$/,'')};
+ if(c.report)c.repAt=Date.now();
  const miss=[!c.date&&'date',!c.loc&&'place',!c.dx&&'diagnosis',!c.proc&&'procedure',c.proc==='other'&&!c.procO&&'procedure name',!c.role&&'role'].filter(Boolean);
  if(miss.length){$('#c_err').textContent='Please fill: '+miss.join(', ');return}
- if(editId){Object.assign(D.cases.find(x=>x.id===editId),c,{upd:Date.now()});touch();toast('Case updated');resetCase();go('rec');return}
+ if(editId){const o=D.cases.find(x=>x.id===editId),keys=['date','yr','file','name','loc','dx','proc','procO','role','sup','com'],changed=keys.some(k=>String(o[k]||'')!==String(c[k]||''));
+  if(c.report===(o.report||''))c.repAt=o.repAt;Object.assign(o,c,changed?{upd:Date.now()}:{});touch();toast('Case updated');resetCase();go('rec');return}
  c.id=uid();c.ts=Date.now();D.cases.push(c);touch();toast('Saved ✓');resetCase({date:c.date,yr:c.yr,loc:c.loc,sup:c.sup});$('#c_file').focus()});
+$('#c_reptpl').onclick=()=>{const t=$('#c_rep');if(t.value.trim()&&!t.value.includes('Presentation:'))t.value+='\n\n';if(!t.value.includes('Presentation:'))t.value+='Presentation:\n\nHistory:\n\nExamination:\n\nInvestigations:\n\nDiagnosis:\n\nManagement:\n\nOutcome:\n\nLearning points:\n';repUI();t.focus()};
+$('#c_rep').addEventListener('input',repUI);
+$('#c_repprint').onclick=()=>{const c=D.cases.find(x=>x.id===editId);if(c)repPrint(Object.assign({},c,{report:$('#c_rep').value}))};
 $('#c_cancel').onclick=()=>{resetCase();go('rec')};
 $('#c_del').onclick=()=>ask('Delete this case permanently?',()=>{D.del=uniq([...(D.del||[]),editId]);D.cases=D.cases.filter(x=>x.id!==editId);touch();toast('Deleted');resetCase();go('rec')});
 
@@ -448,12 +461,20 @@ function todayNote(){try{renderRecent()}catch(e){}const t=today();const n=D.case
 const procName=c=>c.proc==='other'?(c.procO||'Other'):(P[c.proc]?P[c.proc][1]:c.proc);
 const ver=x=>String(x.upd||x.ts||'');
 const apprOf=x=>{const a=(D.appr||{})[x.id];return a&&String(a.ver)===ver(x)?a:null};
+const repTag=x=>x.report?`<small class="cm">📄 Case report written</small>`:'';
+function repUI(){const t=$('#c_rep').value.trim(),w=t?t.split(/\s+/).length:0;$('#c_repn').textContent=w?w+' words':'';$('#c_repst').textContent=w?'· written ('+w+' words)':'· optional'}
+function repPrint(c){const me=D.me,cm=(D.comm||{})[c.id]||[],a=apprOf(c);
+ $('#print').innerHTML=`<div class="ph"><img src="logo.png" alt=""><div><h1>Case report</h1>Residency Training Program · Obstetrics & Gynecology · Ain Shams University</div></div>
+ <table><tr><th>Resident</th><td>${esc(me.name||'')} · ${esc(YRN[c.yr]||'')}</td></tr><tr><th>Date</th><td>${fmt(c.date)}</td></tr><tr><th>Place</th><td>${esc(LOCN[c.loc]||'')}</td></tr><tr><th>File no.</th><td>${esc(c.file||'')}</td></tr><tr><th>Diagnosis</th><td>${esc(c.dx||'')}</td></tr><tr><th>Procedure</th><td>${esc(procName(c))} · ${esc(ROLEN[c.role]||c.role)}</td></tr><tr><th>Supervisor</th><td>${esc(c.sup||'')}</td></tr><tr><th>Status</th><td>${a?'Approved by '+esc(a.by)+' · '+esc(String(a.at).slice(0,16)):'Waiting approval'}</td></tr></table>
+ <h2>Report</h2><div style="white-space:pre-wrap;font-size:11pt;line-height:1.5">${esc(c.report||'')}</div>
+ ${cm.length?'<h2>Comments from staff</h2>'+cm.map(m=>`<p><b>${esc(m.by)}</b> · ${esc(String(m.at).slice(0,16))}<br>${esc(m.text)}</p>`).join(''):''}`;
+ try{window.print()}catch(e){toast('Printing not available here',1)}}
 const cmTag=x=>{const c=(D.comm||{})[x.id];if(!c||!c.length)return'';const l=c[c.length-1];return`<small class="cm">💬 ${c.length} comment${c.length===1?'':'s'} · ${esc(l.by)}: ${esc(l.text.length>90?l.text.slice(0,90)+'…':l.text)}</small>`};
 const cmFull=x=>{const c=(D.comm||{})[x.id];return c&&c.length?'<div class="card" style="border-inline-start:5px solid var(--navy);padding:10px 12px;margin-bottom:10px"><b>💬 Comments from staff</b>'+c.map(m=>`<div class="cmt"><b>${esc(m.by)}</b> · ${esc(String(m.at).slice(0,16))}<br>${esc(m.text)}</div>`).join('')+'</div>':''};
 function cBadge(){const b=document.querySelector('#nav button[data-v=rec]');if(!b)return;let s=b.querySelector('.bdg');if(D.newC>0){if(!s){s=document.createElement('span');s.className='bdg';b.appendChild(s)}s.textContent=D.newC}else if(s)s.remove()}
 const stTag=x=>{const a=apprOf(x);return a?`<small class="ok">✓ Approved · ${esc(a.by)}</small>`:`<small class="pend">⏳ Waiting approval${(x.sup||x.tut)?' · '+esc(x.sup||x.tut):''}</small>`};
 function recHTML(items){return items.map(i=>i.k==='c'
-  ?`<button class="rec" data-c="${esc(i.c.id)}"><span class="r">${esc(i.c.role)}</span><b>${esc(procName(i.c))}</b><small>${esc(i.c.dx)}</small><small>${fmt(i.c.date)} · ${esc(LOCN[i.c.loc]||'')}${i.c.file?' · #'+esc(i.c.file):''}${i.c.name?' · '+esc(i.c.name):''}</small>${stTag(i.c)}${cmTag(i.c)}<span class="ed">Edit ›</span></button>`
+  ?`<button class="rec" data-c="${esc(i.c.id)}"><span class="r">${esc(i.c.role)}</span><b>${esc(procName(i.c))}</b><small>${esc(i.c.dx)}</small><small>${fmt(i.c.date)} · ${esc(LOCN[i.c.loc]||'')}${i.c.file?' · #'+esc(i.c.file):''}${i.c.name?' · '+esc(i.c.name):''}</small>${stTag(i.c)}${repTag(i.c)}${cmTag(i.c)}<span class="ed">Edit ›</span></button>`
   :`<button class="rec" data-a="${esc(i.c.id)}"><span class="r">ATT</span><b>${esc(ATTN[i.c.type]||'')}${i.c.title?': '+esc(i.c.title):''}</b><small>${fmt(i.c.date)}${i.c.tut?' · '+esc(i.c.tut):''}</small>${stTag(i.c)}${cmTag(i.c)}<span class="ed">Edit ›</span></button>`).join('')}
 function renderRecent(){const it=[...D.cases.map(c=>({k:'c',c,ts:c.upd||c.ts||0})),...D.att.map(a=>({k:'a',c:a,ts:a.upd||a.ts||0}))].sort((a,b)=>b.ts-a.ts).slice(0,5);
  $('#recent').innerHTML=it.length?'<h2 style="margin:18px 0 8px">Latest entries · tap to edit</h2>'+recHTML(it):''}
@@ -544,7 +565,7 @@ function buildWorkbook(){const s=sel(),me=D.me,sh=[];
  const sk=[];for(const p of PROCS){const list=s.cases.filter(c=>c.proc===p[0]);list.forEach((c,i)=>sk.push([p[0]==='other'?procName(c):p[1],i+1,fmt(c.date),c.file||'',c.dx||'',c.role,LOCN[c.loc]||'',c.com||'',...AB(c)]))}
  sh.push({name:'Skills logbook',xml:sheet(['Skill','#','Date','Hosp. no.','Diagnosis','Role','Place','Comments','Status','Approved by','Approved on'],sk,[30,5,11,11,30,6,22,26,16,26,16],pre('Skills logbook (role key: O Observer, AS Assistant, A Assisted, S Supervised, D Dependable/Surgeon, AJ Assisting junior)'))});
  for(const n of uniq(ATT.map(a=>a[2]))){const types=ATT.filter(a=>a[2]===n).map(a=>a[0]);const rows=s.att.filter(a=>types.includes(a.type)).map((a,i)=>[i+1,fmt(a.date),(types.length>1?ATTN[a.type]+': ':'')+(a.title||''),a.tut||'',...AB(a)]);sh.push({name:n,xml:sheet(['Serial','Date',n.replace(/s$/,'').replace('Lectures & workshop','Lecture or workshop'),'Tutor','Status','Approved by','Approved on'],rows,[7,11,40,24,16,26,16],pre(n+' attendance – '+rows.length))})}
- sh.push({name:'All cases',xml:sheet(['#','Date','Year','File no.','Patient name','Place','Diagnosis / indication','Procedure','Role','Supervisor','Comments'],s.cases.map((c,i)=>[i+1,fmt(c.date),c.yr==='AL'?'AL':'R'+c.yr,c.file||'',c.name||'',LOCN[c.loc]||'',c.dx||'',procName(c),ROLEN[c.role]||c.role,c.sup||'',c.com||'']),[5,11,8,11,22,24,30,30,22,22,30],pre('All cases'))});
+ sh.push({name:'All cases',xml:sheet(['#','Date','Year','File no.','Patient name','Place','Diagnosis / indication','Procedure','Role','Supervisor','Comments','Case report'],s.cases.map((c,i)=>[i+1,fmt(c.date),c.yr==='AL'?'AL':'R'+c.yr,c.file||'',c.name||'',LOCN[c.loc]||'',c.dx||'',procName(c),ROLEN[c.role]||c.role,c.sup||'',c.com||'',c.report||'']),[5,11,8,11,22,24,30,30,22,22,30,80],pre('All cases'))});
  return xlsx(sh)}
 async function deliver(blob,name){const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  if(mobile&&navigator.canShare){try{const f=new File([blob],name,{type:blob.type});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return true}}catch(e){if(e.name==='AbortError')return false}}
@@ -668,7 +689,8 @@ async function uDetail(dev){const r=(UD.residents||[]).find(x=>String(x['Device'
   const C=(j.cases||[]).slice().sort((a,b)=>String(b['Date']).localeCompare(String(a['Date'])));
   const AP={};(j.appr||[]).forEach(a=>AP[a.id]=a);
   const A=(j.att||[]).slice().sort((a,b)=>String(b['Date']).localeCompare(String(a['Date'])));
-  const items=[...C.map(c=>({k:'case',row:c,id:String(c['Entry ID']),v:rawVer(c),date:String(c['Date']),t:c['Procedure'],n:String(c['Role']).split(' (')[0],p:`${c['Place']} · #${c['File no.']}<br>${c['Diagnosis']}${c['Supervisor']?' · '+c['Supervisor']:''}`})),
+  const repOf=row=>{try{return JSON.parse(row['Raw']||'{}').report||''}catch(e){return''}};
+  const items=[...C.map(c=>({k:'case',row:c,rep:repOf(c),id:String(c['Entry ID']),v:rawVer(c),date:String(c['Date']),t:c['Procedure'],n:String(c['Role']).split(' (')[0],p:`${c['Place']} · #${c['File no.']}<br>${c['Diagnosis']}${c['Supervisor']?' · '+c['Supervisor']:''}`})),
    ...A.map(a=>({k:'att',row:a,id:String(a['Entry ID']),v:rawVer(a),date:String(a['Date']),t:a['Activity']+(a['Topic']?': '+a['Topic']:''),n:'ATT',p:a['Tutor']||''}))].sort((a,b)=>b.date.localeCompare(a.date));
   (D.qApprIds?Object.entries(D.qApprIds):[]).forEach(([id,v])=>{if(!AP[id]||String(AP[id].ver)!==String(v))AP[id]={id,ver:v,by:'you (will sync when online)'}});
   if(j._offline)$('#ud_cases').insertAdjacentHTML('beforebegin','');
@@ -676,7 +698,7 @@ async function uDetail(dev){const r=(UD.residents||[]).find(x=>String(x['Device'
   const ok=x=>AP[x.id]&&String(AP[x.id].ver)===x.v,pend=items.filter(x=>!ok(x));
   const it=x=>({id:x.id,key:dev,kind:x.k,ver:x.v,resident:r['Resident'],summary:x.t+' · '+x.date.slice(0,10)});
   $('#ud_cases').innerHTML=`<h2>Cases & attendance (${items.length})</h2><p class="note" style="margin:0">${items.length-pend.length} Approved · ${pend.length} Waiting approval</p>${pend.length?`<button class="btn apb" id="ud_apall">Approve all ${pend.length} pending</button>`:''}`+
-   items.slice(0,200).map((x,i)=>`<div class="prog"><div class="t"><span>${esc(x.t)}</span><span class="n">${esc(x.n)}</span></div><div class="p">${esc(fmt(x.date.slice(0,10)))} · ${x.p.split('<br>').map(esc).join('<br>')}</div>${ok(x)?`<small style="color:var(--ok);font-weight:700">✓ Approved · ${esc(AP[x.id].by)}</small>`:`<small style="color:var(--warn);font-weight:700">⏳ Waiting approval</small><button class="btn alt apb" data-ai="${i}">Approve</button>`}${(CM[x.id]||[]).map(c=>`<div class="cmt"><b>${esc(c.by)}</b> · ${esc(String(c.at).slice(0,16))}<br>${esc(c.text)}</div>`).join('')}<div class="cbox hide" id="cb${i}"><textarea rows="2" placeholder="Write a comment for the resident…"></textarea><button class="btn apb" data-cs="${i}">Send comment</button></div><button class="btn alt apb" data-ci="${i}">💬 Comment</button></div>`).join('')+(items.length>200?'<p class="note">Showing latest 200 – full list in the Google Sheet.</p>':'');
+   items.slice(0,200).map((x,i)=>`<div class="prog"><div class="t"><span>${esc(x.t)}</span><span class="n">${esc(x.n)}</span></div><div class="p">${esc(fmt(x.date.slice(0,10)))} · ${x.p.split('<br>').map(esc).join('<br>')}</div>${ok(x)?`<small style="color:var(--ok);font-weight:700">✓ Approved · ${esc(AP[x.id].by)}</small>`:`<small style="color:var(--warn);font-weight:700">⏳ Waiting approval</small><button class="btn alt apb" data-ai="${i}">Approve</button>`}${x.rep?`<details class="rep"><summary>📄 Case report</summary><div style="white-space:pre-wrap;font-size:14px;line-height:1.45;margin-top:6px">${esc(x.rep)}</div></details>`:''}${(CM[x.id]||[]).map(c=>`<div class="cmt"><b>${esc(c.by)}</b> · ${esc(String(c.at).slice(0,16))}<br>${esc(c.text)}</div>`).join('')}<div class="cbox hide" id="cb${i}"><textarea rows="2" placeholder="Write a comment for the resident…"></textarea><button class="btn apb" data-cs="${i}">Send comment</button></div><button class="btn alt apb" data-ci="${i}">💬 Comment</button></div>`).join('')+(items.length>200?'<p class="note">Showing latest 200 – full list in the Google Sheet.</p>':'');
   $('#ud_cases').onclick=async e=>{const b=e.target.closest('[data-ai]'),all=e.target.closest('#ud_apall'),ci=e.target.closest('[data-ci]'),cs=e.target.closest('[data-cs]');
    if(ci){const bx=$('#cb'+ci.dataset.ci);bx.classList.toggle('hide');if(!bx.classList.contains('hide'))bx.querySelector('textarea').focus();return}
    if(cs){const x=items[+cs.dataset.cs],ta=$('#cb'+cs.dataset.cs).querySelector('textarea'),text=ta.value.trim();if(!text)return;
