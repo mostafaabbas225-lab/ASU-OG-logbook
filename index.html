@@ -268,7 +268,7 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
 /* ---------- reference data (from the program logbook) ---------- */
 const YEARS=[['1','Resident – 1st year'],['2','Resident – 2nd year'],['3','Resident – 3rd year'],['AL','Assistant lecturer']];
 const STAFF={5:[
- ['Professors emeritus','Prof. Dr.',['Hassanein Ali Marei Makhlouf','Essam Mohamed Khater','Maher Abdel-Razek Ahmed Emran','Ahmed Rashed Mohamed Rashed','Sherif Saleh El-Gheitany','Mohamed Ibrahim Mohamed Amer','Amr Nadim','Alaa El-Din Abdel-Aziz El-Feky','Salah Taha Ahmed Fayed','Magdy Hassan Ahmed Kolaib','Hatem Hussein Radwan El-Gamal','Ehab Abdel-Fattah','Fekreya Ahmed Mohamed Salama']],
+ ['Professors emeritus','Prof. Dr.',['Hassanein Ali Marei Makhlouf','Essam Mohamed Khater','Maher Abdel-Razek Ahmed Emran','Ahmed Rashed Mohamed Rashed','Sherif Saleh El-Gheitany','Mohamed Ibrahim Mohamed Amer','Amr Nadim','Alaa El-Din Abdel-Aziz El-Feky','Salah Taha Ahmed Fayed','Magdy Hassan Ahmed Kolaib','Hatem Hussein Radwan El-Gamal','Ihab Abdel-Fattah','Fekreya Ahmed Mohamed Salama']],
  ['Professors','Prof. Dr.',['Karam Mohamed Bayoumi','Nashwa El-Saeed Hassan','Walid Mohamed El-Bassiouny','Mortada El-Sayed Ahmed','Mohamed Abdel-Latif Abdel-Halim','Amr Sayed Helmy','Mohamed Mahmoud Abdel-Aleem','Noha Rabie','Radwa El-Rashidy','Noha Abdel-Sattar']],
  ['Assistant professors','A. Prof. Dr.',['Nermeen Ahmed Mostafa El-Ghareeb','Reda Mokhtar Kamal Ghanem','Mohamed Saeed Khallaf El-Sayed','Alaa Mohamed Atef Abdel-Malek']],
  ['Lecturers','L. Dr.',['Mostafa Mohamed Abbas Mohamed','Mohamed Ibrahim Ahmed Ibrahim','Mahmoud Nabil Abdallah Mohamed Moussa','Nader Mohamed Ibrahim Mohamed','Mohamed Soliman Hussein','Gehad Sayed Abdel-Rahman','Mohamed Samir Nomany Ismail','Alaa Mostafa','Safaa El-Hosseiny']],
@@ -386,7 +386,7 @@ const opts=(arr,sel,blank)=>(blank?`<option value="">${esc(blank)}</option>`:'')
 let tt;function toast(m,bad){const t=$('#toast');t.textContent=m;t.style.background=bad?'linear-gradient(180deg,#e43049,#8d0a1c)':'linear-gradient(180deg,#22b36b,#127a47)';t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
 function ask(msg,yes){$('#m_msg').textContent=msg;$('#modal').classList.remove('hide');$('#m_yes').onclick=()=>{$('#modal').classList.add('hide');yes()};$('#m_no').onclick=()=>$('#modal').classList.add('hide')}
 const sups=()=>{const st=staffOf(D.me.unit).flatMap(g=>g[1]);return uniq([...(D.me.sups||'').split('\n').map(s=>s.trim()).filter(Boolean),...(D.me.mentor&&!st.includes(D.me.mentor)?[D.me.mentor]:[])]).filter(x=>!st.includes(x))};
-function fillSup(sel,other,val){const groups=staffOf(D.me.unit),mine=sups(),all=[...groups.flatMap(g=>g[1]),...mine];const has=val&&all.includes(val);
+function fillSup(sel,other,val){if(val==='Prof. Dr. Ehab Abdel-Fattah')val='Prof. Dr. Ihab Abdel-Fattah';const groups=staffOf(D.me.unit),mine=sups(),all=[...groups.flatMap(g=>g[1]),...mine];const has=val&&all.includes(val);
  const o=v=>`<option value="${esc(v)}"${v===val?' selected':''}>${esc(v)}</option>`;
  $(sel).innerHTML=`<option value="">— choose —</option>`+groups.map(([g,ns])=>`<optgroup label="${esc(g)}">${ns.map(o).join('')}</optgroup>`).join('')+(mine.length?`<optgroup label="My list">${mine.map(o).join('')}</optgroup>`:'')+`<option value="__o"${val&&!has?' selected':''}>Other…</option>`;
  $(other).value=val&&!has?val:'';$(other).classList.toggle('hide',!(val&&!has))}
