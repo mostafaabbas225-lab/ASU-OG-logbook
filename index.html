@@ -607,7 +607,22 @@ setInterval(()=>autoSync(),30*6e4);                            // and a regular 
 
 /* ---------- unit manager dashboard ---------- */
 let UD=null;
-async function uFetch(q){const u=SY().url;if(!u)throw new Error('Unit sync link is not set');const r=await fetch(u+(u.includes('?')?'&':'?')+q);const j=await r.json();if(!j.ok)throw new Error(j.error||'Refused');return j}
+/* Dashboard works offline: keep a copy of the last data loaded, and queue approvals / evaluations until the internet is back. */
+const uKey=q=>q.replace(/mgr=[^&]*&?/,'');
+function uCacheGet(q){try{return JSON.parse(localStorage.getItem('asuDash:'+uKey(q))||'null')}catch(e){return null}}
+function uCacheSet(q,j){try{localStorage.setItem('asuDash:'+uKey(q),JSON.stringify({t:Date.now(),j}))}catch(e){}}
+async function uFetch(q){const u=SY().url;if(!u)throw new Error('Unit sync link is not set');
+ let j;try{const r=await fetch(u+(u.includes('?')?'&':'?')+q);j=await r.json()}
+ catch(e){const c=uCacheGet(q);if(c)return Object.assign({},c.j,{_offline:c.t});throw new Error('No internet. Open the dashboard once while online so a copy is kept on this device for offline use.')}
+ if(!j.ok)throw new Error(j.error||'Refused');uCacheSet(q,j);return j}
+const qAppr=()=>D.qAppr||(D.qAppr=[]),qIds=()=>D.qApprIds||(D.qApprIds={});
+async function flushQueue(){if(!navigator.onLine||!SY().url)return;let sent=0;
+ while((D.qAppr||[]).length){const b=D.qAppr[0];try{const r=await fetch(SY().url,{method:'POST',body:JSON.stringify({action:'approve',mgr:b.mgr,items:b.items})});const j=await r.json();if(!j.ok&&!/code/i.test(j.error||''))break}catch(e){break}
+  D.qAppr.shift();b.items.forEach(i=>delete qIds()[i.id]);sent+=b.items.length;save()}
+ while((D.qEval||[]).length){const o=D.qEval[0];try{const r=await fetch(SY().url,{method:'POST',body:JSON.stringify(o)});const j=await r.json();if(!j.ok&&!/code/i.test(j.error||''))break}catch(e){break}
+  D.qEval.shift();sent++;save()}
+ if(sent)toast(sent+' offline item'+(sent===1?'':'s')+' sent ✓')}
+addEventListener('online',()=>flushQueue());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')flushQueue()});setInterval(flushQueue,6e4);setTimeout(flushQueue,4000);
 const daysAgo=s=>{if(!s)return 1e9;const d=new Date(String(s).replace(' ','T'));return isNaN(d)?1e9:(Date.now()-d)/864e5};
 const agoD=s=>{const d=daysAgo(s);return d>1e8?'never':d<1?'today':d<2?'yesterday':Math.floor(d)+' days ago'};
 async function uLoad(){$('#u_err').textContent='';const code=$('#u_code').value.trim()||D.mgr||'';if(!code){$('#u_err').textContent='Enter your access code';return}
@@ -615,21 +630,26 @@ async function uLoad(){$('#u_err').textContent='';const code=$('#u_code').value.
 function uRender(){const R0=UD.residents||[],G={};R0.forEach(r=>{const k=(r['Unit']||'')+'|'+String(r['Resident']||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();const o=G[k];if(!o||(+r['Total cases']||0)>(+o['Total cases']||0)||((+r['Total cases']||0)===(+o['Total cases']||0)&&daysAgo(r['Last sync'])<daysAgo(o['Last sync'])))G[k]=r});const R=Object.values(G);$('#u_login').classList.add('hide');$('#u_det').classList.add('hide');$('#u_body').classList.remove('hide');
  const act=R.filter(r=>daysAgo(r['Last sync'])<=7).length,tot=R.reduce((a,r)=>a+(+r['Total cases']||0),0);
  $('#u_stat').innerHTML=`<div><b>${R.length}</b><span>residents</span></div><div><b>${act}</b><span>active ≤7 days</span></div><div><b>${tot}</b><span>cases logged</span></div>`;
- $('#u_when').textContent=(UD.viewer?'Signed in as '+UD.viewer+' · ':'')+'Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+' · tap a resident for details';
+ const tm=t=>new Date(t).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ $('#u_when').textContent=(UD.viewer?'Signed in as '+UD.viewer+' · ':'')+(UD._offline?'OFFLINE – showing data saved '+tm(UD._offline):'Updated '+tm(Date.now()))+((D.qAppr||[]).length||(D.qEval||[]).length?' · items waiting to send':'')+' · tap a resident for details';
+ $('#u_when').style.color=UD._offline?'var(--warn)':'';
  const g=['1','2','3','AL'],gn=r=>String(r['Grade']||'');
- const PD=UD.pending||[];
+ const PD=(UD.pending||[]).filter(x=>qIds()[x.id]!==x.ver);
  const pend=`<div class="card" id="u_pend" style="border-inline-start:5px solid var(--warn)"><h2>Waiting for your approval (${PD.length})</h2>${PD.length?`<p class="note" style="margin:0">Entries where you were recorded as supervisor or tutor.</p><button class="btn apb" id="ap_all">Approve all ${PD.length}</button>`+PD.slice(0,60).map((x,i)=>`<div class="prog"><div class="t"><span>${esc(x.what)}</span><span class="n">${esc(fmt(String(x.date).slice(0,10)))}</span></div><div class="p">${esc(x.resident)}${x.detail?' · '+esc(x.detail):''}</div><small style="color:var(--warn);font-weight:700">⏳ Waiting approval</small><button class="btn alt apb" data-pi="${i}">Approve</button></div>`).join(''):'<p class="note" style="margin:0">Nothing waiting. Entries naming you as supervisor or tutor will appear here.</p>'}</div>`;
  $('#u_list').innerHTML=pend+R.slice().sort((a,b)=>gn(a).localeCompare(gn(b))||String(a['Resident']).localeCompare(String(b['Resident']))).map((r,i)=>{const pc=+r['Current-year progress %']||0,d=daysAgo(r['Last sync']);
   return`<button class="rec" data-dev="${esc(r['Device'])}" style="border-inline-start-color:${d>14?'var(--red)':d>7?'var(--warn)':'var(--ok)'}"><span class="r">${esc(r['Total cases'])} case${+r['Total cases']===1?'':'s'}</span><b>${esc(r['Resident'])}</b><small>${esc(r['Grade'])} · Unit ${esc(r['Unit'])} · last active ${agoD(r['Last sync'])}</small>
   <div class="bar"><i class="${pc>=100?'done':''}" style="width:${Math.min(pc,100)}%"></i></div><small>${pc}% of current-year minimum · targets met ${esc(r['Targets met'])}${r['Platform']?' · '+esc(r['Platform']):''}</small>${r['Most behind on']?`<small>Behind: ${esc(r['Most behind on'])}</small>`:''}${(()=>{const E=(UD.evals||[]).filter(e=>String(e['Device'])===String(r['Device']));const F=E.filter(e=>e['Type']==='Final').slice(-1)[0];return`<small>Evaluations: ${E.length-(E.filter(e=>e['Type']==='Final').length)}${F?' · Final: '+esc(F['Decision']):''}</small>`})()}</button>`}).join('')||'<p class="note">No resident has reported yet.</p>'}
 async function approve(items,btn){if(!items.length)return;if(btn){btn.disabled=true;btn.textContent='Approving…'}
+ const queue=()=>{qAppr().push({mgr:D.mgr,items});items.forEach(i=>qIds()[i.id]=i.ver);save();toast('Approved offline – will be sent when online');return true};
+ if(!navigator.onLine)return queue();
  try{const r=await fetch(SY().url,{method:'POST',body:JSON.stringify({action:'approve',mgr:D.mgr,items})});const j=await r.json();if(!j.ok)throw new Error(j.error||'Refused');
-  toast(j.n+' approved ✓');return true}catch(e){toast('Approval failed: '+(e.message||e),1);if(btn){btn.disabled=false;btn.textContent='Approve'}return false}}
+  toast(j.n+' approved ✓');return true}catch(e){if(e instanceof TypeError)return queue();toast('Approval failed: '+(e.message||e),1);if(btn){btn.disabled=false;btn.textContent='Approve'}return false}}
 const rawVer=row=>{try{const o=JSON.parse(row['Raw']||'{}');return String(o.upd||o.ts||'')}catch(e){return''}};
 async function uDetail(dev){const r=(UD.residents||[]).find(x=>String(x['Device'])===dev);if(!r)return;$('#u_body').classList.add('hide');const el=$('#u_det');el.classList.remove('hide');
  el.innerHTML=`<div class="card"><h2>${esc(r['Resident'])}</h2><p class="note" style="margin:0">${esc(r['Grade'])} · Mentor: ${esc(r['Mentor'])}<br>Installed ${esc(r['Installed']||'–')} · last active ${agoD(r['Last sync'])} · last case ${esc(r['Last case date']||'–')}<br>${esc(r['Total cases'])} cases · ${esc(r['Attendance entries'])} attendance</p></div><div class="card" id="ud_eval"><p class="note">Loading…</p></div><div class="card" id="ud_prog"><p class="note">Loading…</p></div><div class="card" id="ud_cases"></div><button class="btn alt" id="ud_back">← All residents</button>`;
  $('#ud_back').onclick=uLoad;scrollTo(0,0);
  try{const j=await uFetch('mgr='+encodeURIComponent(D.mgr)+'&action=resident&device='+encodeURIComponent(dev));
+  if(j._offline)toast('Offline – showing the copy saved on this device');
   renderEvals(r,dev,j.evals||[]);
   const yr=String(r['Grade']).match(/(\d)(st|nd|rd)/);const y=yr?'R'+yr[1]:'R3';
   const ord=n=>{const k=REQ.findIndex(q=>String(n).startsWith(q[0]));return k<0?99:k};const P=(j.progress||[]).filter(p=>p['Year']===y).sort((a,b)=>ord(a['Requirement'])-ord(b['Requirement']));
@@ -639,6 +659,8 @@ async function uDetail(dev){const r=(UD.residents||[]).find(x=>String(x['Device'
   const A=(j.att||[]).slice().sort((a,b)=>String(b['Date']).localeCompare(String(a['Date'])));
   const items=[...C.map(c=>({k:'case',row:c,id:String(c['Entry ID']),v:rawVer(c),date:String(c['Date']),t:c['Procedure'],n:String(c['Role']).split(' (')[0],p:`${c['Place']} · #${c['File no.']}<br>${c['Diagnosis']}${c['Supervisor']?' · '+c['Supervisor']:''}`})),
    ...A.map(a=>({k:'att',row:a,id:String(a['Entry ID']),v:rawVer(a),date:String(a['Date']),t:a['Activity']+(a['Topic']?': '+a['Topic']:''),n:'ATT',p:a['Tutor']||''}))].sort((a,b)=>b.date.localeCompare(a.date));
+  (D.qApprIds?Object.entries(D.qApprIds):[]).forEach(([id,v])=>{if(!AP[id]||String(AP[id].ver)!==String(v))AP[id]={id,ver:v,by:'you (will sync when online)'}});
+  if(j._offline)$('#ud_cases').insertAdjacentHTML('beforebegin','');
   const ok=x=>AP[x.id]&&String(AP[x.id].ver)===x.v,pend=items.filter(x=>!ok(x));
   const it=x=>({id:x.id,key:dev,kind:x.k,ver:x.v,resident:r['Resident'],summary:x.t+' · '+x.date.slice(0,10)});
   $('#ud_cases').innerHTML=`<h2>Cases & attendance (${items.length})</h2><p class="note" style="margin:0">${items.length-pend.length} Approved · ${pend.length} Waiting approval</p>${pend.length?`<button class="btn apb" id="ud_apall">Approve all ${pend.length} pending</button>`:''}`+
@@ -707,8 +729,10 @@ function evOpen(type){const c=EVCTX,el=$('#u_det'),I=c.evals.filter(e=>e['Type']
   const o={action:'eval',mgr:D.mgr,device:c.dev,type,resident:c.name,period:$('#ev_per').value,date:$('#ev_date').value,from:type==='Final'?$('#ev_from').value:'',to:type==='Final'?$('#ev_to').value:'',
    decision:type==='Final'?$('#ev_dec').value:'',strengths:$('#ev_str').value.trim(),improve:$('#ev_imp').value.trim(),stats:s,scores:sc,itemHead:EVKEYS.map(x=>x.label),itemRow:EVKEYS.map(x=>sc[x.k]?+sc[x.k]:'')};
   $('#ev_save').textContent='Saving…';
+  const qe=()=>{(D.qEval||(D.qEval=[])).push(o);save();toast('Evaluation saved offline – will be sent when online');el.onclick=null;uDetail(c.dev)};
+  if(!navigator.onLine){qe();return}
   try{const r=await fetch(SY().url,{method:'POST',body:JSON.stringify(o)});const j=await r.json();if(!j.ok)throw new Error(j.error||'Refused');toast('Evaluation saved ✓');el.onclick=null;uDetail(c.dev)}
-  catch(err){$('#ev_err').textContent=String(err.message||err);$('#ev_save').textContent='Save again'}}}
+  catch(err){if(err instanceof TypeError){qe();return}$('#ev_err').textContent=String(err.message||err);$('#ev_save').textContent='Save again'}}}
 function evPrint(e){const c=EVCTX,sc=evParse(e),s=evStats(sc),g=k=>sc[k]?String(sc[k]):'';
  const tbl=(h,rows)=>`<table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;
  const sec=k=>EV.find(x=>x.k===k);
