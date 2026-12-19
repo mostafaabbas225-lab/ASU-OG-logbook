@@ -91,6 +91,8 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
 .sc{display:flex;gap:6px;margin:6px 0 2px}.sc button{flex:1 1 0;min-width:0;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--field);font:700 15px inherit;font-family:inherit;color:var(--ink);box-shadow:0 1px 0 light-dark(#fff,#24305a)}.sc button.na{flex:1.4;font-size:12px}.sc button.on{color:#fff;background:linear-gradient(180deg,#2a52a3,var(--navy2));border-color:var(--navy2)}.sc button.na.on{background:linear-gradient(180deg,#8a93a8,#5b6580)}.sc.all{align-items:center;margin-bottom:8px}.sc.all .note{flex:1.4;font-size:12px;margin:0}.sc.all button{min-height:34px;background:var(--brand2)}.evi{padding:9px 0;border-bottom:1px solid var(--line)}.evl{font-weight:600;font-size:14.5px}
 .rec small.ok{color:var(--ok);font-weight:700}.rec small.pend{color:var(--warn);font-weight:600}.rec .ed{display:block;text-align:end;font-size:13px;font-weight:700;color:light-dark(var(--navy),#9fb6ff);margin-top:2px}
 .apb{min-height:38px!important;padding:6px 12px!important;margin-top:8px!important;font-size:14px!important}
+.cmt{background:var(--brand2);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px;line-height:1.4}.cbox textarea{margin-top:8px}.rec small.cm{color:light-dark(var(--navy),#9fb6ff);font-weight:600}
+#nav button{position:relative}.bdg{position:absolute;top:4px;right:calc(50% - 22px);min-width:18px;height:18px;border-radius:9px;background:#c8102e;color:#fff;font-size:11px;font-weight:800;line-height:18px;padding:0 5px}
 #print{display:none}
 @media print{body>*:not(#print){display:none!important}#print{display:block;color:#000;font:11pt Arial,sans-serif}#print table{border-collapse:collapse;width:100%;margin:6px 0 16px;font-size:9pt}#print td,#print th{border:1px solid #999;padding:3px 5px;text-align:left;vertical-align:top}#print th{background:#e6ebf5}#print h1{font-size:16pt;margin:0;color:#13306b}#print h2{font-size:12pt;margin:14px 0 4px;page-break-after:avoid;color:#13306b}#print .ph{display:flex;align-items:center;gap:14px;border-bottom:3px solid #c8102e;padding-bottom:8px;margin-bottom:8px}#print .ph img{width:70px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -107,6 +109,7 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
 
   <form id="fCase" class="card" autocomplete="off">
     <h2 id="caseTitle">New case</h2>
+    <div id="c_comm"></div>
     <div class="row">
       <div><label for="c_date">Date</label><input type="date" id="c_date" required></div>
       <div><label for="c_yr">Training year</label><select id="c_yr"></select></div>
@@ -131,6 +134,7 @@ background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:var(--sh)
 
   <form id="fAtt" class="card hide" autocomplete="off">
     <h2 id="attTitle">New attendance</h2>
+    <div id="a_comm"></div>
     <div class="row">
       <div><label for="a_date">Date</label><input type="date" id="a_date" required></div>
       <div><label for="a_yr">Training year</label><select id="a_yr"></select></div>
@@ -394,7 +398,7 @@ const pickVal=(sel,other)=>$(sel).value==='__o'?$(other).value.trim():$(sel).val
 function bindOther(sel,other){$(sel).addEventListener('change',()=>{const o=$(sel).value==='__o'||$(sel).value==='other';$(other).classList.toggle('hide',!o);if(o)$(other).focus()})}
 
 /* ---------- navigation ---------- */
-function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='rec')renderRec(true);if(v==='prog')renderProg();if(v==='exp')renderExp();if(v==='me')loadMe();scrollTo(0,0)}
+function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='rec'){renderRec(true);if(D.newC){D.newC=0;D.seenC=[].concat(...Object.values(D.comm||{})).map(c=>c.cid);save();cBadge()}}if(v==='prog')renderProg();if(v==='exp')renderExp();if(v==='me')loadMe();scrollTo(0,0)}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)});
 function header(){if(D.mgr){$('#who').textContent=(typeof UD!=='undefined'&&UD&&UD.viewer?UD.viewer+' · ':'')+'Unit staff · Unit '+(D.me.unit||'5');return}$('#who').textContent=(D.me.name?D.me.name+' · ':'')+(YRN[D.me.yr]||'')+(D.me.unit?' · Unit '+D.me.unit:'')}
 
@@ -416,9 +420,9 @@ function fillLoc(dx,proc){const L=$('#c_loc').value;const d=L?DX[L]:[];const has
 $('#c_loc').addEventListener('change',()=>fillLoc($('#c_dx').value,$('#c_proc').value));
 bindOther('#c_proc','#c_proc_o');bindOther('#c_sup','#c_sup_o');bindOther('#a_tut','#a_tut_o');
 
-function resetCase(keep){const k=keep||{};editId=null;$('#caseTitle').textContent='New case';$('#c_save').textContent='Save case';['#c_cancel','#c_del'].forEach(s=>$(s).classList.add('hide'));
+function resetCase(keep){try{$('#c_comm').innerHTML=''}catch(e){}const k=keep||{};editId=null;$('#caseTitle').textContent='New case';$('#c_save').textContent='Save case';['#c_cancel','#c_del'].forEach(s=>$(s).classList.add('hide'));
  $('#c_date').value=k.date||today();$('#c_yr').value=k.yr||D.me.yr||'1';$('#c_file').value='';$('#c_name').value='';$('#c_com').value='';$('#c_role').value='';$('#c_loc').value=k.loc||'';$('#c_proc_o').value='';fillLoc('', '');fillSup('#c_sup','#c_sup_o',k.sup||'');$('#c_err').textContent='';todayNote()}
-function editCase(id){const c=D.cases.find(x=>x.id===id);if(!c)return;go('add');$('#kindSeg button[data-k=case]').click();editId=id;$('#caseTitle').textContent='Edit case';$('#c_save').textContent='Update case';$('#c_err').textContent=apprOf(c)?'This case is Approved. If you save changes it returns to Waiting approval.':'';['#c_cancel','#c_del'].forEach(s=>$(s).classList.remove('hide'));
+function editCase(id){const c=D.cases.find(x=>x.id===id);if(!c)return;go('add');$('#kindSeg button[data-k=case]').click();editId=id;$('#caseTitle').textContent='Edit case';$('#c_save').textContent='Update case';$('#c_comm').innerHTML=cmFull(c);$('#c_err').textContent=apprOf(c)?'This case is Approved. If you save changes it returns to Waiting approval.':'';['#c_cancel','#c_del'].forEach(s=>$(s).classList.remove('hide'));
  $('#c_date').value=c.date;$('#c_yr').value=c.yr;$('#c_file').value=c.file||'';$('#c_name').value=c.name||'';$('#c_loc').value=c.loc;fillLoc(c.dx,c.proc);if(c.proc==='other'){$('#c_proc_o').value=c.procO||'';$('#c_proc_o').classList.remove('hide')}$('#c_role').value=c.role;fillSup('#c_sup','#c_sup_o',c.sup);$('#c_com').value=c.com||''}
 $('#fCase').addEventListener('submit',e=>{e.preventDefault();
  const c={date:$('#c_date').value,yr:$('#c_yr').value,file:$('#c_file').value.trim(),name:$('#c_name').value.trim(),loc:$('#c_loc').value,dx:$('#c_dx').value.trim(),proc:$('#c_proc').value,procO:$('#c_proc').value==='other'?$('#c_proc_o').value.trim():'',role:$('#c_role').value,sup:pickVal('#c_sup','#c_sup_o'),com:$('#c_com').value.trim()};
@@ -430,8 +434,8 @@ $('#c_cancel').onclick=()=>{resetCase();go('rec')};
 $('#c_del').onclick=()=>ask('Delete this case permanently?',()=>{D.del=uniq([...(D.del||[]),editId]);D.cases=D.cases.filter(x=>x.id!==editId);touch();toast('Deleted');resetCase();go('rec')});
 
 /* ---------- attendance form ---------- */
-function resetAtt(keep){editAtt=null;$('#attTitle').textContent='New attendance';['#a_cancel','#a_del'].forEach(s=>$(s).classList.add('hide'));$('#a_date').value=(keep&&keep.date)||today();$('#a_yr').value=D.me.yr||'1';$('#a_type').value=(keep&&keep.type)||'';$('#a_title').value='';fillSup('#a_tut','#a_tut_o','');$('#a_err').textContent=''}
-function editA(id){const a=D.att.find(x=>x.id===id);if(!a)return;go('add');$('#kindSeg button[data-k=att]').click();editAtt=id;$('#attTitle').textContent='Edit attendance';['#a_cancel','#a_del'].forEach(s=>$(s).classList.remove('hide'));$('#a_date').value=a.date;$('#a_yr').value=a.yr;$('#a_type').value=a.type;$('#a_title').value=a.title||'';fillSup('#a_tut','#a_tut_o',a.tut)}
+function resetAtt(keep){try{$('#a_comm').innerHTML=''}catch(e){}editAtt=null;$('#attTitle').textContent='New attendance';['#a_cancel','#a_del'].forEach(s=>$(s).classList.add('hide'));$('#a_date').value=(keep&&keep.date)||today();$('#a_yr').value=D.me.yr||'1';$('#a_type').value=(keep&&keep.type)||'';$('#a_title').value='';fillSup('#a_tut','#a_tut_o','');$('#a_err').textContent=''}
+function editA(id){const a=D.att.find(x=>x.id===id);if(!a)return;go('add');$('#kindSeg button[data-k=att]').click();editAtt=id;$('#attTitle').textContent='Edit attendance';$('#a_comm').innerHTML=cmFull(a);['#a_cancel','#a_del'].forEach(s=>$(s).classList.remove('hide'));$('#a_date').value=a.date;$('#a_yr').value=a.yr;$('#a_type').value=a.type;$('#a_title').value=a.title||'';fillSup('#a_tut','#a_tut_o',a.tut)}
 $('#fAtt').addEventListener('submit',e=>{e.preventDefault();const a={date:$('#a_date').value,yr:$('#a_yr').value,type:$('#a_type').value,title:$('#a_title').value.trim(),tut:pickVal('#a_tut','#a_tut_o')};
  if(!a.date||!a.type){$('#a_err').textContent='Please choose the date and activity';return}
  if(editAtt){Object.assign(D.att.find(x=>x.id===editAtt),a,{upd:Date.now()});touch();toast('Updated');resetAtt();go('rec');return}
@@ -444,10 +448,13 @@ function todayNote(){try{renderRecent()}catch(e){}const t=today();const n=D.case
 const procName=c=>c.proc==='other'?(c.procO||'Other'):(P[c.proc]?P[c.proc][1]:c.proc);
 const ver=x=>String(x.upd||x.ts||'');
 const apprOf=x=>{const a=(D.appr||{})[x.id];return a&&String(a.ver)===ver(x)?a:null};
+const cmTag=x=>{const c=(D.comm||{})[x.id];if(!c||!c.length)return'';const l=c[c.length-1];return`<small class="cm">💬 ${c.length} comment${c.length===1?'':'s'} · ${esc(l.by)}: ${esc(l.text.length>90?l.text.slice(0,90)+'…':l.text)}</small>`};
+const cmFull=x=>{const c=(D.comm||{})[x.id];return c&&c.length?'<div class="card" style="border-inline-start:5px solid var(--navy);padding:10px 12px;margin-bottom:10px"><b>💬 Comments from staff</b>'+c.map(m=>`<div class="cmt"><b>${esc(m.by)}</b> · ${esc(String(m.at).slice(0,16))}<br>${esc(m.text)}</div>`).join('')+'</div>':''};
+function cBadge(){const b=document.querySelector('#nav button[data-v=rec]');if(!b)return;let s=b.querySelector('.bdg');if(D.newC>0){if(!s){s=document.createElement('span');s.className='bdg';b.appendChild(s)}s.textContent=D.newC}else if(s)s.remove()}
 const stTag=x=>{const a=apprOf(x);return a?`<small class="ok">✓ Approved · ${esc(a.by)}</small>`:`<small class="pend">⏳ Waiting approval${(x.sup||x.tut)?' · '+esc(x.sup||x.tut):''}</small>`};
 function recHTML(items){return items.map(i=>i.k==='c'
-  ?`<button class="rec" data-c="${esc(i.c.id)}"><span class="r">${esc(i.c.role)}</span><b>${esc(procName(i.c))}</b><small>${esc(i.c.dx)}</small><small>${fmt(i.c.date)} · ${esc(LOCN[i.c.loc]||'')}${i.c.file?' · #'+esc(i.c.file):''}${i.c.name?' · '+esc(i.c.name):''}</small>${stTag(i.c)}<span class="ed">Edit ›</span></button>`
-  :`<button class="rec" data-a="${esc(i.c.id)}"><span class="r">ATT</span><b>${esc(ATTN[i.c.type]||'')}${i.c.title?': '+esc(i.c.title):''}</b><small>${fmt(i.c.date)}${i.c.tut?' · '+esc(i.c.tut):''}</small>${stTag(i.c)}<span class="ed">Edit ›</span></button>`).join('')}
+  ?`<button class="rec" data-c="${esc(i.c.id)}"><span class="r">${esc(i.c.role)}</span><b>${esc(procName(i.c))}</b><small>${esc(i.c.dx)}</small><small>${fmt(i.c.date)} · ${esc(LOCN[i.c.loc]||'')}${i.c.file?' · #'+esc(i.c.file):''}${i.c.name?' · '+esc(i.c.name):''}</small>${stTag(i.c)}${cmTag(i.c)}<span class="ed">Edit ›</span></button>`
+  :`<button class="rec" data-a="${esc(i.c.id)}"><span class="r">ATT</span><b>${esc(ATTN[i.c.type]||'')}${i.c.title?': '+esc(i.c.title):''}</b><small>${fmt(i.c.date)}${i.c.tut?' · '+esc(i.c.tut):''}</small>${stTag(i.c)}${cmTag(i.c)}<span class="ed">Edit ›</span></button>`).join('')}
 function renderRecent(){const it=[...D.cases.map(c=>({k:'c',c,ts:c.upd||c.ts||0})),...D.att.map(a=>({k:'a',c:a,ts:a.upd||a.ts||0}))].sort((a,b)=>b.ts-a.ts).slice(0,5);
  $('#recent').innerHTML=it.length?'<h2 style="margin:18px 0 8px">Latest entries · tap to edit</h2>'+recHTML(it):''}
 $('#r_loc').innerHTML=opts([['','All cases & attendance'],...LOCS.map(l=>[l[0],l[1]]),['ATT','Attendance only']]);
@@ -582,7 +589,11 @@ const pkey=()=>(D.me.unit||'5')+'|'+String(D.me.name||'').toLowerCase().replace(
 async function pullMine(){V2=false;if(!D.me.name)return;const k=pkey();
  const u=SY().url+'?action=mine&code='+encodeURIComponent(SY().code)+'&key='+encodeURIComponent(k);
  const j=await fetch(u).then(r=>r.json());if(!j.ok||!j.v)return;   // older sheet script: keep the old behaviour
- V2=true;D.appr={};(j.appr||[]).forEach(a=>D.appr[a.id]=a);const del=new Set([...(D.del||[]),...(j.del||[])]);D.del=[...del];
+ V2=true;D.appr={};(j.appr||[]).forEach(a=>D.appr[a.id]=a);
+ D.comm={};(j.comments||[]).forEach(c=>(D.comm[c.id]=D.comm[c.id]||[]).push(c));
+ {const seen=new Set(D.seenC||[]),fresh=(j.comments||[]).filter(c=>!seen.has(c.cid));
+  if(!D.seenC){D.seenC=(j.comments||[]).map(c=>c.cid)}else if(fresh.length){D.newC=fresh.length;toast(fresh.length+' new comment'+(fresh.length===1?'':'s')+' from '+fresh[fresh.length-1].by);}
+  try{cBadge()}catch(e){}}const del=new Set([...(D.del||[]),...(j.del||[])]);D.del=[...del];
  const have=new Set(D.cases.map(c=>c.id)),haveA=new Set(D.att.map(a=>a.id));let n=0;
  (j.cases||[]).forEach(c=>{if(c&&c.id&&!have.has(c.id)&&!del.has(c.id)){D.cases.push(c);n++}});
  (j.att||[]).forEach(a=>{if(a&&a.id&&!haveA.has(a.id)&&!del.has(a.id)){D.att.push(a);n++}});
@@ -661,11 +672,20 @@ async function uDetail(dev){const r=(UD.residents||[]).find(x=>String(x['Device'
    ...A.map(a=>({k:'att',row:a,id:String(a['Entry ID']),v:rawVer(a),date:String(a['Date']),t:a['Activity']+(a['Topic']?': '+a['Topic']:''),n:'ATT',p:a['Tutor']||''}))].sort((a,b)=>b.date.localeCompare(a.date));
   (D.qApprIds?Object.entries(D.qApprIds):[]).forEach(([id,v])=>{if(!AP[id]||String(AP[id].ver)!==String(v))AP[id]={id,ver:v,by:'you (will sync when online)'}});
   if(j._offline)$('#ud_cases').insertAdjacentHTML('beforebegin','');
+  const CM={};(j.comments||[]).forEach(c=>(CM[c.id]=CM[c.id]||[]).push(c));
   const ok=x=>AP[x.id]&&String(AP[x.id].ver)===x.v,pend=items.filter(x=>!ok(x));
   const it=x=>({id:x.id,key:dev,kind:x.k,ver:x.v,resident:r['Resident'],summary:x.t+' · '+x.date.slice(0,10)});
   $('#ud_cases').innerHTML=`<h2>Cases & attendance (${items.length})</h2><p class="note" style="margin:0">${items.length-pend.length} Approved · ${pend.length} Waiting approval</p>${pend.length?`<button class="btn apb" id="ud_apall">Approve all ${pend.length} pending</button>`:''}`+
-   items.slice(0,200).map((x,i)=>`<div class="prog"><div class="t"><span>${esc(x.t)}</span><span class="n">${esc(x.n)}</span></div><div class="p">${esc(fmt(x.date.slice(0,10)))} · ${x.p.split('<br>').map(esc).join('<br>')}</div>${ok(x)?`<small style="color:var(--ok);font-weight:700">✓ Approved · ${esc(AP[x.id].by)}</small>`:`<small style="color:var(--warn);font-weight:700">⏳ Waiting approval</small><button class="btn alt apb" data-ai="${i}">Approve</button>`}</div>`).join('')+(items.length>200?'<p class="note">Showing latest 200 – full list in the Google Sheet.</p>':'');
-  $('#ud_cases').onclick=async e=>{const b=e.target.closest('[data-ai]'),all=e.target.closest('#ud_apall');
+   items.slice(0,200).map((x,i)=>`<div class="prog"><div class="t"><span>${esc(x.t)}</span><span class="n">${esc(x.n)}</span></div><div class="p">${esc(fmt(x.date.slice(0,10)))} · ${x.p.split('<br>').map(esc).join('<br>')}</div>${ok(x)?`<small style="color:var(--ok);font-weight:700">✓ Approved · ${esc(AP[x.id].by)}</small>`:`<small style="color:var(--warn);font-weight:700">⏳ Waiting approval</small><button class="btn alt apb" data-ai="${i}">Approve</button>`}${(CM[x.id]||[]).map(c=>`<div class="cmt"><b>${esc(c.by)}</b> · ${esc(String(c.at).slice(0,16))}<br>${esc(c.text)}</div>`).join('')}<div class="cbox hide" id="cb${i}"><textarea rows="2" placeholder="Write a comment for the resident…"></textarea><button class="btn apb" data-cs="${i}">Send comment</button></div><button class="btn alt apb" data-ci="${i}">💬 Comment</button></div>`).join('')+(items.length>200?'<p class="note">Showing latest 200 – full list in the Google Sheet.</p>':'');
+  $('#ud_cases').onclick=async e=>{const b=e.target.closest('[data-ai]'),all=e.target.closest('#ud_apall'),ci=e.target.closest('[data-ci]'),cs=e.target.closest('[data-cs]');
+   if(ci){const bx=$('#cb'+ci.dataset.ci);bx.classList.toggle('hide');if(!bx.classList.contains('hide'))bx.querySelector('textarea').focus();return}
+   if(cs){const x=items[+cs.dataset.cs],ta=$('#cb'+cs.dataset.cs).querySelector('textarea'),text=ta.value.trim();if(!text)return;
+    const o={action:'comment',mgr:D.mgr,cid:uid(),id:x.id,key:dev,kind:x.k,text,resident:r['Resident'],summary:x.t+' · '+x.date.slice(0,10)};
+    cs.disabled=true;cs.textContent='Sending…';
+    const local=()=>{(D.qEval||(D.qEval=[])).push(o);save();ta.closest('.cbox').insertAdjacentHTML('beforebegin',`<div class="cmt"><b>You</b> · will send when online<br>${esc(text)}</div>`);ta.closest('.cbox').classList.add('hide');toast('Comment saved offline – will be sent when online')};
+    if(!navigator.onLine){local();return}
+    try{const j2=await fetch(SY().url,{method:'POST',body:JSON.stringify(o)}).then(r=>r.json());if(!j2.ok)throw new Error(j2.error||'Refused');toast('Comment sent ✓');uDetail(dev)}
+    catch(err){if(err instanceof TypeError){local();return}toast('Comment failed: '+(err.message||err),1);cs.disabled=false;cs.textContent='Send comment'}return}
    if(b){if(await approve([it(items[+b.dataset.ai])],b))uDetail(dev)}else if(all){if(await approve(pend.map(it),all))uDetail(dev)}}}
  catch(e){$('#ud_prog').innerHTML=`<p class="err">${esc(e.message||e)}</p>`}}
 $('#m_staff').onclick=()=>$('#m_unitdash').click();
@@ -757,7 +777,8 @@ $('#fMe').addEventListener('submit',e=>{e.preventDefault();Object.assign(D.me,{n
 /* ---------- start ---------- */
 {const q=new URLSearchParams(location.search);if(q.get('sync')){D.sync={url:q.get('sync'),code:q.get('code')||''};save();try{history.replaceState(null,'',location.pathname)}catch(e){}}}
 header();resetCase();resetAtt();
-setTimeout(()=>autoSync(true),2500);                           // every time the app opens
+setTimeout(()=>autoSync(true),2500);
+try{cBadge()}catch(e){}                           // every time the app opens
 {const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(ios&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)$('#iosWarn').classList.remove('hide')}
 if(D.mgr){go('me');$('#m_unitdash').click()}else if(!D.me.name){go('me');toast('Start by entering your data')}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});

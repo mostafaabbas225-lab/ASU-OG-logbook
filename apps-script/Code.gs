@@ -28,7 +28,7 @@ function doGet(e) {
   if (p.action === 'resident') {
     const dev = String(p.device || '');
     const mine = r => String(r['Device']) === dev;
-    return out({ok:true, progress: readSheet(ss, 'Progress').filter(mine), cases: readSheet(ss, 'Cases').filter(mine), att: readSheet(ss, 'Attendance').filter(mine), evals: readSheet(ss, 'Evaluations').filter(mine), appr: apprList(ss, dev)});
+    return out({ok:true, progress: readSheet(ss, 'Progress').filter(mine), cases: readSheet(ss, 'Cases').filter(mine), att: readSheet(ss, 'Attendance').filter(mine), evals: readSheet(ss, 'Evaluations').filter(mine), appr: apprList(ss, dev), comments: commList(ss, dev)});
   }
   return out({ok:false, error:'Unknown action'});
 }
@@ -123,7 +123,7 @@ function mine(p) {
   if (!key) return out({ok:false, error:'Missing key'});
   const raw = n => readSheet(ss, n).filter(r => String(r['Device']) === key).map(r => { try { return JSON.parse(r['Raw']); } catch (x) { return null; } }).filter(Boolean);
   const del = readSheet(ss, 'Deleted').filter(r => String(r['Key']) === key).map(r => String(r['Entry ID']));
-  return out({ok:true, v:2, cases: raw('Cases'), att: raw('Attendance'), del: del, appr: apprList(ss, key)});
+  return out({ok:true, v:2, cases: raw('Cases'), att: raw('Attendance'), del: del, appr: apprList(ss, key), comments: commList(ss, key)});
 }
 
 function rememberDeleted(ss, key, ids) {
@@ -194,6 +194,43 @@ function saveApprovals(d) {
   return out({ok:true, n: items.length, by: by});
 }
 
+/* ---------- comments from unit staff on a resident's entry ---------- */
+const COMM_HEAD = ['Comment ID','Entry ID','Key','Kind','By','At','Comment','Resident','Entry'];
+function commList(ss, key) {
+  return readSheet(ss, 'Comments').filter(c => String(c['Key']) === String(key))
+    .map(c => ({cid: String(c['Comment ID']), id: String(c['Entry ID']), by: c['By'], at: String(c['At']), text: String(c['Comment'])}));
+}
+function saveComment(d) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const viewer = whoIs(ss, String(d.mgr || ''));
+  if (!viewer) return out({ok:false, error:'Wrong or inactive access code'});
+  const text = String(d.text || '').trim().slice(0, 1000);
+  if (!text || !d.id) return out({ok:false, error:'Empty comment'});
+  let sh = ss.getSheetByName('Comments');
+  if (!sh) { sh = ss.insertSheet('Comments'); sh.getRange(1,1,1,COMM_HEAD.length).setValues([COMM_HEAD]).setFontWeight('bold').setBackground('#13306b').setFontColor('#ffffff'); sh.setFrozenRows(1); }
+  const cid = String(d.cid || Utilities.getUuid());
+  if (readSheet(ss, 'Comments').some(c => String(c['Comment ID']) === cid)) return out({ok:true, cid: cid});   // already saved (offline retry)
+  const at = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd HH:mm');
+  sh.getRange(sh.getLastRow() + 1, 1, 1, COMM_HEAD.length).setNumberFormat('@')
+    .setValues([[cid, String(d.id), String(d.key || ''), d.kind || 'case', displayName(viewer), at, text, d.resident || '', d.summary || '']]);
+  logAccess(ss, displayName(viewer), 'Comment on ' + (d.resident || '') + ': ' + (d.summary || ''));
+  return out({ok:true, cid: cid, by: displayName(viewer), at: at});
+}
+
+/** One-off maintenance: move everything saved under one resident key to another (merging two accounts of the same person). */
+function mergeResidentKeys(from, to) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const moveCol = (name, col) => { const sh = ss.getSheetByName(name); if (!sh || sh.getLastRow() < 2) return 0;
+    const h = sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0], c = h.indexOf(col) + 1; if (!c) return 0;
+    const rg = sh.getRange(2, c, sh.getLastRow() - 1, 1), v = rg.getValues(); let n = 0;
+    v.forEach(r => { if (String(r[0]) === from) { r[0] = to; n++; } }); if (n) rg.setValues(v); return n; };
+  const moved = {cases: moveCol('Cases','Device'), att: moveCol('Attendance','Device'), evals: moveCol('Evaluations','Device'),
+    approvals: moveCol('Approvals','Key'), comments: moveCol('Comments','Key'), deleted: moveCol('Deleted','Key')};
+  ['Residents','Progress'].forEach(n => { if (ss.getSheetByName(n)) replaceRows(ss, n, from, []); });
+  Logger.log(JSON.stringify(moved));
+  return moved;
+}
+
 function readSheet(ss, name) {
   const sh = ss.getSheetByName(name);
   if (!sh || sh.getLastRow() < 2) return [];
@@ -208,6 +245,7 @@ function doPost(e) {
     const d = JSON.parse(e.postData.contents);
     if (d.action === 'eval') return saveEval(d);
     if (d.action === 'approve') return saveApprovals(d);
+    if (d.action === 'comment') return saveComment(d);
     if (String(d.code) !== UNIT_CODE) return out({ok:false, error:'Wrong unit code'});
     const dev = String(d.device || '');
     if (!dev) return out({ok:false, error:'Missing device id'});
